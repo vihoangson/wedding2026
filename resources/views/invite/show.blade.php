@@ -212,8 +212,9 @@
         <div class="venue-grid">
             <div class="venue-card reveal">
                 <div class="venue-maps">
-                    <img src="https://hn.ss.bfcplatform.vn/talentdad/ShareX/2026/06/chrome_eEH4SBYiLd.png" alt="Bản đồ địa điểm cưới" loading="lazy">
-                    <img src="https://hn.ss.bfcplatform.vn/talentdad/ShareX/2026/06/chrome_bxlmb5uezs.png" alt="Hình ảnh địa điểm cưới" loading="lazy">
+                    @foreach(config('wedding.venue_images', []) as $venueImage)
+                        <img src="{{ $venueImage['url'] }}" alt="{{ $venueImage['alt'] }}" loading="lazy">
+                    @endforeach
                 </div>
                 <div class="venue-info">
                     <h3>{{ config('wedding.venue_full_name') }}</h3>
@@ -347,7 +348,7 @@
         <p class="kicker">With love</p>
         <h3 class="modal-title">Mừng cưới</h3>
         <div class="qr">
-            <img src="https://hn.ss.bfcplatform.vn/talentdad/ShareX/2026/06/chrome_kKmxGvRgIL.png" alt="QR code chuyển khoản mừng cưới" width="220" height="220">
+            <img src="{{ config('wedding.bank_qr_image') }}" alt="QR code chuyển khoản mừng cưới" width="220" height="220">
         </div>
         <dl class="bank">
             <div><dt>Chủ tài khoản</dt><dd>{{ config('wedding.bank_account_owner') }}</dd></div>

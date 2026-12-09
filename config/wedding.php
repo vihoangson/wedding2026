@@ -32,6 +32,13 @@ return [
     'momo_account' => '0798851144',
     'bank_account' => '215592519',
     'bank_account_owner' => 'Vi Hoàng Sơn',
+    'bank_qr_image' => 'https://hoangson-yennhi.oop.vn/images/tk_nganhang_acb_215592519.png',
+
+    // ===== HÌNH ĐỊA ĐIỂM (bản đồ + ảnh nơi tổ chức) =====
+    'venue_images' => [
+        ['url' => 'https://hn.ss.bfcplatform.vn/talentdad/ShareX/2026/06/chrome_eEH4SBYiLd.png', 'alt' => 'Bản đồ địa điểm cưới'],
+        ['url' => 'https://hn.ss.bfcplatform.vn/talentdad/ShareX/2026/06/chrome_bxlmb5uezs.png', 'alt' => 'Hình ảnh địa điểm cưới'],
+    ],
 
     // ===== THÔNG TIN KHÁC =====
     'rsvp_deadline' => '2026-12-10',
