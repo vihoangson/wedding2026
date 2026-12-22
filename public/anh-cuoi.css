@@ -265,6 +265,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
     user-select: none; -webkit-user-drag: none;
 }
 .lb-stage img.is-in { opacity: 1; transform: none; }
+/* Arrow / swipe pressed: the old photo slides a little toward the move and dims while the next loads. */
+.lb-stage img.is-leaving {
+    opacity: .25; transform: translateX(var(--to, 0)) scale(.96);
+    transition: opacity .25s ease-out, transform .3s var(--ease);
+}
+.lb-stage img.no-trans { transition: none !important; }
 /* Zoom (double tap / pinch): JS sets the transform; the browser's own gestures are off here. */
 .lightbox { overflow: hidden; }
 .lb-stage { touch-action: none; }
@@ -283,6 +289,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .lb-prev { left: clamp(8px, 2vw, 24px); }
 .lb-next { right: clamp(8px, 2vw, 24px); }
 .lb-nav:disabled { opacity: .2; pointer-events: none; }
+.lb-nav:active { transform: scale(.9); }
+.lb-nav.is-pressed { animation: nav-press .32s var(--ease); }
+@keyframes nav-press {
+    0% { transform: scale(1); background: rgba(255, 255, 255, .1); }
+    35% { transform: scale(.86); background: rgba(255, 255, 255, .32); }
+    100% { transform: scale(1); background: rgba(255, 255, 255, .1); }
+}
 @media (max-width: 640px) {
     .lb-nav { top: auto; bottom: 16px; margin: 0; width: 46px; height: 46px; }
     .lb-stage { padding: 60px 6px 80px; }

@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Be+Vietnam+Pro:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/anh-cuoi.css?v=8">
+    <link rel="stylesheet" href="/anh-cuoi.css?v=9">
 </head>
 <body>
 
@@ -258,6 +258,8 @@
     const lbOpen = document.getElementById('lbOpen');
     const lbPlay = document.getElementById('lbPlay');
     const lbProgress = document.getElementById('lbProgress');
+    const lbNextBtn = document.getElementById('lbNext');
+    const lbPrevBtn = document.getElementById('lbPrev');
     let current = -1;
     let playTimer = null;
     const SLIDE_MS = 3500;
@@ -275,6 +277,15 @@
         if (t) { const im = new Image(); im.src = bigUrl(t.getAttribute('href')); }
     }
 
+    let loadToken = 0, spinnerTimer = null;
+
+    // Quick "pressed" pulse on the arrow button, also for keyboard and swipe.
+    function pulse(btn) {
+        btn.classList.remove('is-pressed');
+        void btn.offsetWidth;
+        btn.classList.add('is-pressed');
+    }
+
     async function show(idx, dir) {
         let t = tileAt(idx);
         if (!t && idx > current && nextUrl) { await loadMore(); t = tileAt(idx); }
@@ -284,23 +295,45 @@
         resetZoom(false);
         const small = t.getAttribute('href');
         const url = bigUrl(small);
-        lb.classList.add('is-loading');
-        lbImg.classList.remove('is-in');
-        lbImg.style.setProperty('--from', dir ? (dir > 0 ? '40px' : '-40px') : '0px');
-        lbImg.onload = () => { lb.classList.remove('is-loading'); requestAnimationFrame(() => lbImg.classList.add('is-in')); };
-        lbImg.onerror = () => {
-            if (idx !== current) return;
-            if (url !== small && !mediumFailed.has(url)) {
-                mediumFailed.add(url);
-                lbImg.src = small;
-                lbOpen.href = small;
-            } else {
-                lb.classList.remove('is-loading');
-            }
+        const token = ++loadToken;
+
+        // Instant feedback: the current photo glides out toward the move direction
+        // and fades, while the next one loads. The new photo then slides in from the other side.
+        clearTimeout(spinnerTimer);
+        lbImg.style.setProperty('--from', dir ? (dir > 0 ? '56px' : '-56px') : '0px');
+        lbImg.style.setProperty('--to', dir > 0 ? '-56px' : '56px');
+        if (dir && lbImg.getAttribute('src')) {
+            lbImg.classList.remove('is-in');
+            lbImg.classList.add('is-leaving');
+        }
+        // Spinner only if loading is noticeably slow (no flash for cached photos).
+        spinnerTimer = setTimeout(() => { if (token === loadToken) lb.classList.add('is-loading'); }, 180);
+
+        const reveal = src => {
+            if (token !== loadToken) return;
+            clearTimeout(spinnerTimer);
+            lb.classList.remove('is-loading');
+            // Jump (without animating) to the start position on the incoming side, then slide in.
+            lbImg.classList.add('no-trans');
+            lbImg.classList.remove('is-leaving', 'is-in');
+            lbImg.src = src;
+            lbOpen.href = src;
+            void lbImg.offsetWidth;
+            lbImg.classList.remove('no-trans');
+            requestAnimationFrame(() => lbImg.classList.add('is-in'));
         };
-        lbImg.src = url;
+        const load = src => {
+            const im = new Image();
+            im.onload = () => reveal(src);
+            im.onerror = () => {
+                if (src !== small) { mediumFailed.add(src); load(small); }
+                else reveal(small);
+            };
+            im.src = src;
+        };
+        load(url);
+
         lbImg.alt = 'Ảnh cưới ' + (idx + 1);
-        lbOpen.href = url;
         lbCounter.textContent = (idx + 1) + ' / ' + TOTAL;
         document.getElementById('lbPrev').disabled = idx === 0;
         document.getElementById('lbNext').disabled = idx >= TOTAL - 1;
@@ -325,8 +358,8 @@
         if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.focus({ preventScroll: true }); }
     }
 
-    const next = () => show(current + 1, 1);
-    const prev = () => current > 0 && show(current - 1, -1);
+    const next = () => { if (current < TOTAL - 1) { pulse(lbNextBtn); show(current + 1, 1); } };
+    const prev = () => { if (current > 0) { pulse(lbPrevBtn); show(current - 1, -1); } };
 
     function restartProgress() {
         lbProgress.style.transition = 'none';
