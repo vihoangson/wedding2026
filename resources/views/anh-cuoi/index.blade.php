@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Be+Vietnam+Pro:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/anh-cuoi.css?v=7">
+    <link rel="stylesheet" href="/anh-cuoi.css?v=8">
 </head>
 <body>
 
@@ -264,9 +264,15 @@
 
     const tileAt = idx => grid.querySelector('.tile[data-index="' + idx + '"]');
 
+    // The big popup shows medium/medium_*.jpg (same bucket) instead of the grid's
+    // small/small_*.jpg. If a medium file is missing, it falls back to the small one.
+    const mediumFailed = new Set();
+    const mediumUrl = url => url.replace(/\/small\/small_([^\/?#]+)$/, '/medium/medium_$1');
+    const bigUrl = small => { const m = mediumUrl(small); return mediumFailed.has(m) ? small : m; };
+
     function preload(idx) {
         const t = tileAt(idx);
-        if (t) { const im = new Image(); im.src = t.getAttribute('href'); }
+        if (t) { const im = new Image(); im.src = bigUrl(t.getAttribute('href')); }
     }
 
     async function show(idx, dir) {
@@ -276,12 +282,22 @@
 
         current = idx;
         resetZoom(false);
-        lbImg.style.width = lbImg.style.height = '';
-        const url = t.getAttribute('href');
+        const small = t.getAttribute('href');
+        const url = bigUrl(small);
         lb.classList.add('is-loading');
         lbImg.classList.remove('is-in');
         lbImg.style.setProperty('--from', dir ? (dir > 0 ? '40px' : '-40px') : '0px');
         lbImg.onload = () => { lb.classList.remove('is-loading'); requestAnimationFrame(() => lbImg.classList.add('is-in')); };
+        lbImg.onerror = () => {
+            if (idx !== current) return;
+            if (url !== small && !mediumFailed.has(url)) {
+                mediumFailed.add(url);
+                lbImg.src = small;
+                lbOpen.href = small;
+            } else {
+                lb.classList.remove('is-loading');
+            }
+        };
         lbImg.src = url;
         lbImg.alt = 'Ảnh cưới ' + (idx + 1);
         lbOpen.href = url;
@@ -389,42 +405,11 @@
 
     function resetZoom(animate) { z = 1; tx = 0; ty = 0; applyZoom(animate); }
 
-    // Sharper photo while zoomed: swap small/small_*.jpg for medium/medium_*.jpg
-    // (same bucket). If the medium file is missing, the small one simply stays.
-    const mediumFailed = new Set();
-    let mediumPending = '';
-    const mediumUrl = url => url.replace(/\/small\/small_([^\/?#]+)$/, '/medium/medium_$1');
-
-    function upgradeToMedium() {
-        const small = lbImg.src;
-        const url = mediumUrl(small);
-        if (url === small || mediumFailed.has(url) || mediumPending === url) return;
-        mediumPending = url;
-        const idx = current;
-        lb.classList.add('is-upgrading');
-        const im = new Image();
-        im.onload = () => {
-            mediumPending = '';
-            lb.classList.remove('is-upgrading');
-            if (idx !== current || lb.hidden) return;
-            // Lock the on-screen size so the bigger file doesn't change the layout.
-            const b = base();
-            lbImg.style.width = b.w + 'px';
-            lbImg.style.height = b.h + 'px';
-            lbImg.onload = null;
-            lbImg.src = url;
-            lbOpen.href = url;
-        };
-        im.onerror = () => { mediumPending = ''; mediumFailed.add(url); lb.classList.remove('is-upgrading'); };
-        im.src = url;
-    }
-
     function toggleZoom(x, y) {
         togglePlay(false);
         if (z > 1) { resetZoom(true); return; }
         zoomAt(x, y, ZOOM);
         applyZoom(true);
-        upgradeToMedium();
     }
 
     // Desktop: double click to zoom, drag with the mouse to pan.
@@ -465,7 +450,6 @@
             const nz = Math.min(MAX_ZOOM, Math.max(1, pinch.z * dist(a, b) / pinch.d));
             zoomAt((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, nz);
             applyZoom(false);
-            if (z > 1.3) upgradeToMedium();
             return;
         }
         const t = e.touches[0];
