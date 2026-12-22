@@ -4,6 +4,10 @@
     $current = $photos->currentPage();
     $last = $photos->lastPage();
     // Numbered pager window: first, last, and two pages either side of the current one.
+    $tagChips = $tagCounts;
+    if ($tag !== '' && ! isset($tagChips[$tag])) {
+        $tagChips = [$tag => 0] + $tagChips;
+    }
     $pages = collect(range(1, $last))->filter(fn ($p) => $p === 1 || $p === $last || abs($p - $current) <= 2)->values();
 @endphp
 <!DOCTYPE html>
@@ -13,14 +17,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Album ảnh cưới {{ $couple }} — {{ $total }} khoảnh khắc đáng nhớ.">
     <meta name="theme-color" content="#fcf0f2">
-    <title>{{ $cat !== '' ? $tabs[$cat]['name'] : 'Ảnh cưới' }}{{ $current > 1 ? ' — Trang '.$current : '' }} | {{ $couple }}</title>
+    <title>{{ $tag !== '' ? '#'.$tag.' — ' : '' }}{{ $cat !== '' ? $tabs[$cat]['name'] : 'Ảnh cưới' }}{{ $current > 1 ? ' — Trang '.$current : '' }} | {{ $couple }}</title>
     @if($photos->previousPageUrl())<link rel="prev" href="{{ $photos->previousPageUrl() }}">@endif
     @if($photos->nextPageUrl())<link rel="next" href="{{ $photos->nextPageUrl() }}">@endif
     @if(count($photos->items()))<link rel="preload" as="image" href="{{ $photos->items()[0]['url'] }}">@endif
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Be+Vietnam+Pro:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/anh-cuoi.css?v=12">
+    <link rel="stylesheet" href="/anh-cuoi.css?v=14">
 </head>
 <body>
 
@@ -60,6 +64,19 @@
 </nav>
 @endif
 
+{{-- ============ TAG FILTER ============ --}}
+@if($tagChips)
+<nav class="tag-filter" aria-label="Lọc theo tag">
+    <span class="tag-filter-label"><svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4"/></svg> Tag</span>
+    @foreach($tagChips as $name => $count)
+        @php $on = mb_strtolower($name) === mb_strtolower($tag); @endphp
+        <a href="{{ route('anh-cuoi', array_filter(['cat' => $cat, 'tag' => $on ? '' : $name], 'strlen')) }}" class="tag-chip {{ $on ? 'is-active' : '' }}" @if($on) aria-current="page" title="Bỏ lọc tag" @endif>
+            {{ $name }} <span>{{ $on ? '✕' : $count }}</span>
+        </a>
+    @endforeach
+</nav>
+@endif
+
 {{-- ============ GRID ============ --}}
 <main class="album">
     @if($total === 0)
@@ -68,7 +85,7 @@
         <div class="grid" id="grid" data-next="{{ $photos->nextPageUrl() ? $photos->nextPageUrl().'&format=json' : '' }}">
             @foreach($photos->items() as $i => $photo)
                 @php $n = $offset + $i + 1; @endphp
-                <a href="{{ $photo['url'] }}" class="tile {{ in_array($i, [0, 11]) ? 'tile-big' : '' }}" data-index="{{ $n - 1 }}" data-path="small/{{ $photo['name'] }}.{{ $photo['ext'] }}" @if($photo['star'] ?? false) data-star="1" @endif style="--d: {{ $i % 10 }}" aria-label="Xem ảnh {{ $n }}">
+                <a href="{{ $photo['url'] }}" class="tile {{ in_array($i, [0, 11]) ? 'tile-big' : '' }}" data-index="{{ $n - 1 }}" data-path="small/{{ $photo['name'] }}.{{ $photo['ext'] }}" @if($photo['star'] ?? false) data-star="1" @endif data-tags="{{ json_encode($photo['tags'] ?? [], JSON_UNESCAPED_UNICODE) }}" style="--d: {{ $i % 10 }}" aria-label="Xem ảnh {{ $n }}">
                     <img src="{{ $photo['url'] }}" alt="Ảnh cưới {{ $n }}" loading="{{ $i < 4 ? 'eager' : 'lazy' }}" decoding="async">
                     <span class="tile-no">{{ str_pad($n, 3, '0', STR_PAD_LEFT) }}</span>
                     @if($photo['star'] ?? false)<span class="tile-star" title="Nổi bật"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>@endif
@@ -88,7 +105,7 @@
         </div>
         <p class="the-end" id="theEnd" @if($photos->hasMorePages()) hidden @endif>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9.3-8.8C1.1 7.9 2.6 4.5 6 4.5c2 0 3.3 1 4.1 2.2h3.8C14.7 5.5 16 4.5 18 4.5c3.4 0 4.9 3.4 3.3 6.7C19 15.6 12 20 12 20z"/></svg>
-            Bạn đã xem hết {{ $total }} ảnh{{ $cat !== '' ? ' «'.$tabs[$cat]['name'].'»' : '' }}. Cảm ơn bạn!
+            Bạn đã xem hết {{ $total }} ảnh{{ $cat !== '' ? ' «'.$tabs[$cat]['name'].'»' : '' }}{{ $tag !== '' ? ' #'.$tag : '' }}. Cảm ơn bạn!
         </p>
 
         @if($last > 1)
@@ -102,6 +119,7 @@
             <form class="pager-jump" method="get" action="{{ route('anh-cuoi') }}">
                 <label for="jump">Đến trang</label>
                 @if($cat !== '')<input type="hidden" name="cat" value="{{ $cat }}">@endif
+                @if($tag !== '')<input type="hidden" name="tag" value="{{ $tag }}">@endif
                 <input id="jump" type="number" name="page" min="1" max="{{ $last }}" value="{{ $current }}" inputmode="numeric">
                 <span>/ {{ $last }}</span>
             </form>
@@ -127,6 +145,10 @@
             <a class="lb-btn" id="lbOpen" href="#" target="_blank" rel="noopener" aria-label="Mở ảnh gốc">
                 <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
             </a>
+            <button type="button" class="lb-btn" id="lbTags" aria-label="Tag của ảnh" title="Tag của ảnh (phím T)" aria-expanded="false" aria-controls="lbTagPanel">
+                <svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4"/></svg>
+                <span class="lb-badge" id="lbTagCount" hidden></span>
+            </button>
             <button type="button" class="lb-btn" id="lbStar" aria-label="Đánh dấu nổi bật" title="Đánh dấu nổi bật (phím S)">
                 <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
             </button>
@@ -153,6 +175,17 @@
         <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
     </button>
     <div class="lb-progress"><span id="lbProgress"></span></div>
+
+    {{-- Tags of the open photo (toggled by the Tags button) --}}
+    <div class="lb-tags" id="lbTagPanel" hidden>
+        <div class="tag-box" id="tagBox">
+            <input class="tag-input" id="tagInput" type="text" placeholder="Thêm tag…" list="tagList" maxlength="40" autocomplete="off" enterkeyhint="done" aria-label="Thêm tag">
+        </div>
+        <p class="tag-hint" id="tagHint">Gõ tag rồi Enter để thêm · bấm vào tag để lọc ảnh</p>
+        <datalist id="tagList">
+            @foreach($allTags as $name)<option value="{{ $name }}">@endforeach
+        </datalist>
+    </div>
 
     {{-- Hide / highlight photo: admin PIN, then confirm --}}
     <div class="hide-modal" id="hideModal" hidden>
@@ -200,6 +233,11 @@
     const HIDE_URL = @json(route('anh-cuoi.hide'));
     const STAR_URL = @json(route('anh-cuoi.highlight'));
     const CAT = @json($cat);
+    const TAGS_URL = @json(route('anh-cuoi.tags'));
+    const ALBUM_URL = @json(route('anh-cuoi'));
+    const TAG_SVG = '<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4"/></svg>';
+    const X_SVG = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
     const HIDE_PIN_LENGTH = {{ strlen((string) config('wedding.album_admin_pin')) }};
     const CSRF = @json(csrf_token());
@@ -227,7 +265,7 @@
     function tileHtml(photo, n, i) {
         const no = String(n).padStart(3, '0');
         const big = (i === 0 || i === 11) ? ' tile-big' : '';
-        return '<a href="' + photo.url + '" class="tile' + big + '" data-index="' + (n - 1) + '" data-path="small/' + photo.name + '.' + photo.ext + '"' + (photo.star ? ' data-star="1"' : '') + ' style="--d:' + (i % 10) + '" aria-label="Xem ảnh ' + n + '">'
+        return '<a href="' + photo.url + '" class="tile' + big + '" data-index="' + (n - 1) + '" data-path="small/' + photo.name + '.' + photo.ext + '"' + (photo.star ? ' data-star="1"' : '') + ' data-tags="' + esc(JSON.stringify(photo.tags || [])) + '" style="--d:' + (i % 10) + '" aria-label="Xem ảnh ' + n + '">'
             + '<img src="' + photo.url + '" alt="Ảnh cưới ' + n + '" loading="lazy" decoding="async">'
             + '<span class="tile-no">' + no + '</span>'
             + (photo.star ? '<span class="tile-star" title="Nổi bật">' + STAR_SVG + '</span>' : '')
@@ -390,6 +428,7 @@
         lbImg.alt = 'Ảnh cưới ' + (idx + 1);
         lbCounter.textContent = (idx + 1) + ' / ' + TOTAL;
         markStar(!!t.dataset.star);
+        renderTags();
         document.getElementById('lbPrev').disabled = idx === 0;
         document.getElementById('lbNext').disabled = idx >= TOTAL - 1;
         preload(idx + 1); preload(idx - 1);
@@ -455,6 +494,7 @@
 
     document.addEventListener('keydown', e => {
         if (lb.hidden || !hideModal.hidden) return;
+        if (e.target.closest && e.target.closest('input, textarea')) return; // typing a tag
         if (e.key === 'Escape') close();
         else if (e.key === 'ArrowRight') { togglePlay(false); next(); }
         else if (e.key === 'ArrowLeft') { togglePlay(false); prev(); }
@@ -462,6 +502,7 @@
         else if (e.ctrlKey || e.metaKey || e.altKey) return; // leave Ctrl+S, Ctrl+H… to the browser
         else if (e.key === 's' || e.key === 'S') { e.preventDefault(); openAdmin(tileAt(current) && tileAt(current).dataset.star ? 'unstar' : 'star'); }
         else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); openAdmin('hide'); }
+        else if (e.key === 't' || e.key === 'T') { e.preventDefault(); setTagsOpen(!tagsOpen, true); }
     });
 
     // ----- Admin actions (hide / highlight): admin PIN -> confirm -> save -----
@@ -480,10 +521,11 @@
             msg: 'Ảnh sẽ không còn hiện trong album với mọi người.', fail: 'Không ẩn được ảnh này, thử lại nhé.' },
         star: { url: STAR_URL, icon: STAR_SVG, star: true, on: true, title: 'Đánh dấu nổi bật', verb: 'Thêm vào Nổi bật ảnh', btn: '★ Nổi bật', busy: 'Đang lưu…',
             msg: 'Ảnh sẽ vào danh sách «Nổi bật» để lọc nhanh.', fail: 'Không lưu được, thử lại nhé.' },
+        tags: { url: TAGS_URL, icon: TAG_SVG, title: 'Sửa tag' },
         unstar: { url: STAR_URL, icon: STAR_SVG, star: true, on: false, title: 'Bỏ nổi bật', verb: 'Bỏ nổi bật ảnh', btn: 'Bỏ nổi bật', busy: 'Đang lưu…',
             msg: 'Ảnh sẽ được gỡ khỏi danh sách «Nổi bật».', fail: 'Không lưu được, thử lại nhé.' },
     };
-    let action = ACTIONS.hide, hidePin = '', hideBusy = false, hideIdx = -1;
+    let action = ACTIONS.hide, hidePin = '', hideBusy = false, hideIdx = -1, afterPin = null;
     let adminUntil = Date.now() + {{ (int) $adminSeconds }} * 1000 - 3000; // 3s margin for clock / latency
     const adminActive = () => Date.now() < adminUntil;
     const adminRenew = seconds => { if (seconds) adminUntil = Date.now() + seconds * 1000 - 3000; };
@@ -520,8 +562,11 @@
         hideBusy = false;
     }
 
-    function openAdmin(name) {
+    // `after`: run instead of the confirm step once the PIN is accepted (tags).
+    function openAdmin(name, after) {
         if (current < 0 || !tileAt(current)) return;
+        afterPin = after || null;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // PIN digits must not go into the tag box
         togglePlay(false);
         action = ACTIONS[name];
         hideIdx = current;
@@ -529,7 +574,7 @@
         admIcon.innerHTML = action.icon;
         document.getElementById('hideTitle').textContent = action.title;
         document.getElementById('admVerb').textContent = action.verb;
-        adminActive() ? showConfirm() : askPin();
+        adminActive() && !afterPin ? showConfirm() : askPin();
         hideModal.hidden = false;
         requestAnimationFrame(() => hideModal.classList.add('is-open'));
     }
@@ -539,8 +584,10 @@
         setTimeout(() => { hideModal.hidden = true; }, 200);
     }
 
-    async function hideRequest(body) {
-        const res = await fetch(action.url, {
+    const hideRequest = body => postJson(action.url, body);
+
+    async function postJson(url, body) {
+        const res = await fetch(url, {
             method: 'POST',
             headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
             body: JSON.stringify(body),
@@ -567,6 +614,7 @@
             if (r.status === 429) return pinFail('Sai nhiều lần, đợi 1 phút rồi thử lại.');
             if (!r.data.ok) return pinFail('Mã quản trị chưa đúng.');
             adminRenew(r.data.seconds);
+            if (afterPin) { const run = afterPin; afterPin = null; closeHide(); run(); return; }
             showConfirm();
         } catch (e) {
             pinFail('Không kết nối được, thử lại nhé.');
@@ -684,6 +732,140 @@
         else return;
         e.preventDefault();
     });
+
+    // ----- Tags: panel toggled by the Tags button (or T); editing needs the admin PIN -----
+    const lbTagsBtn = document.getElementById('lbTags');
+    const tagPanel = document.getElementById('lbTagPanel');
+    const tagBox = document.getElementById('tagBox');
+    const tagInput = document.getElementById('tagInput');
+    const tagHint = document.getElementById('tagHint');
+    const tagList = document.getElementById('tagList');
+    const tagCount = document.getElementById('lbTagCount');
+    const TAG_HINT = tagHint.textContent;
+    let tagsOpen = false, hintTimer = null;
+    try { tagsOpen = localStorage.getItem('album-tags-open') === '1'; } catch (e) {}
+
+    const tagsOf = t => { try { return JSON.parse(t.dataset.tags || '[]'); } catch (e) { return []; } };
+    const cleanTag = s => s.replace(/[\s\u0000-\u001f]+/g, ' ').trim().replace(/^[#,\s]+|[,\s]+$/g, '').slice(0, 40);
+
+    function tagHref(name) {
+        const q = new URLSearchParams();
+        if (CAT) q.set('cat', CAT);
+        q.set('tag', name);
+        return ALBUM_URL + '?' + q.toString();
+    }
+
+    function hint(text, error, keep) {
+        clearTimeout(hintTimer);
+        tagHint.textContent = text;
+        tagHint.classList.toggle('is-error', !!error);
+        if (!keep) hintTimer = setTimeout(() => hint(TAG_HINT, false, true), error ? 3500 : 1600);
+    }
+
+    // Leave room under the photo so the panel doesn't cover it.
+    function fitStage() {
+        const h = tagsOpen ? tagPanel.offsetHeight + 24 : 0;
+        lbStage.style.paddingBottom = h ? h + 'px' : '';
+        lb.style.setProperty('--tags-h', (h ? h - 24 : 0) + 'px');
+        lb.classList.toggle('tags-open', tagsOpen);
+    }
+
+    function renderTags() {
+        const t = tileAt(current);
+        const tags = t ? tagsOf(t) : [];
+        tagBox.querySelectorAll('.chip').forEach(c => c.remove());
+        tagInput.insertAdjacentHTML('beforebegin', tags.map((name, i) =>
+            '<span class="chip"><a href="' + esc(tagHref(name)) + '" title="Xem các ảnh có tag này">' + esc(name) + '</a>'
+            + '<button type="button" class="chip-x" data-i="' + i + '" aria-label="Bỏ tag ' + esc(name) + '">' + X_SVG + '</button></span>'
+        ).join(''));
+        tagCount.textContent = tags.length;
+        tagCount.hidden = !tags.length;
+        if (tagsOpen) fitStage();
+    }
+
+    function setTagsOpen(on, focus) {
+        tagsOpen = on;
+        try { localStorage.setItem('album-tags-open', on ? '1' : '0'); } catch (e) {}
+        tagPanel.hidden = !on;
+        lbTagsBtn.classList.toggle('is-on', on);
+        lbTagsBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+        fitStage();
+        if (on && focus && matchMedia('(hover: hover)').matches) tagInput.focus();
+        if (!on) tagInput.blur();
+    }
+
+    function setTileTags(t, tags) {
+        t.dataset.tags = JSON.stringify(tags);
+        if (t === tileAt(current)) renderTags();
+    }
+
+    async function saveTags(t, tags) {
+        if (!adminActive()) {
+            // Ask the PIN first, then save exactly this change.
+            openAdmin('tags', () => saveTags(t, tags));
+            return;
+        }
+        const prev = tagsOf(t);
+        setTileTags(t, tags); // show it right away, undo if saving fails
+        hint('Đang lưu…', false, true);
+        try {
+            const r = await postJson(TAGS_URL, { pin: hidePin, path: t.dataset.path, tags: tags });
+            if (r.status === 422 && r.data.error === 'pin') {
+                adminUntil = 0;
+                setTileTags(t, prev);
+                hint(TAG_HINT, false, true);
+                openAdmin('tags', () => saveTags(t, tags));
+                return;
+            }
+            if (!r.data.ok) {
+                setTileTags(t, prev);
+                hint(r.status === 429 ? 'Thao tác quá nhanh, đợi 1 phút rồi thử lại.' : 'Không lưu được tag, thử lại nhé.', true);
+                return;
+            }
+            adminRenew(r.data.seconds);
+            setTileTags(t, r.data.tags);
+            tagList.innerHTML = (r.data.all || []).map(n => '<option value="' + esc(n) + '">').join('');
+            hint('Đã lưu ✓');
+        } catch (e) {
+            setTileTags(t, prev);
+            hint('Không kết nối được, thử lại nhé.', true);
+        }
+    }
+
+    function addTags(raw) {
+        const t = tileAt(current);
+        if (!t) return;
+        const tags = tagsOf(t);
+        const have = new Set(tags.map(n => n.toLowerCase()));
+        raw.split(',').map(cleanTag).forEach(n => {
+            if (n && !have.has(n.toLowerCase())) { have.add(n.toLowerCase()); tags.push(n); }
+        });
+        tagInput.value = '';
+        if (tags.length > 20) { hint('Tối đa 20 tag cho một ảnh.', true); return; }
+        if (tags.length !== tagsOf(t).length) saveTags(t, tags);
+    }
+
+    lbTagsBtn.addEventListener('click', () => setTagsOpen(!tagsOpen, true));
+    tagBox.addEventListener('click', e => {
+        const x = e.target.closest('.chip-x');
+        if (x) {
+            const t = tileAt(current);
+            if (t) saveTags(t, tagsOf(t).filter((_, i) => i !== Number(x.dataset.i)));
+            return;
+        }
+        if (e.target === tagBox) tagInput.focus();
+    });
+    tagInput.addEventListener('keydown', e => {
+        e.stopPropagation(); // keep ← → H S T Space for typing
+        if (e.key === 'Enter') { e.preventDefault(); addTags(tagInput.value); }
+        else if (e.key === 'Escape') tagInput.blur();
+    });
+    // A comma also finishes a tag (mobile keyboards send no usable keydown for it).
+    tagInput.addEventListener('input', () => {
+        if (tagInput.value.includes(',')) addTags(tagInput.value);
+    });
+    addEventListener('resize', () => { if (tagsOpen) fitStage(); });
+    setTagsOpen(tagsOpen, false);
 
     // ----- Zoom: double tap / double click, drag to pan, pinch -----
     const ZOOM = 2.5, MAX_ZOOM = 4;

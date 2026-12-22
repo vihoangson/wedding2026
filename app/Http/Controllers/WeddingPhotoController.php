@@ -25,7 +25,14 @@ class WeddingPhotoController extends Controller
     /** Slug of the filter tab listing the highlighted photos. */
     private const HIGHLIGHT_TAB = 'noi-bat';
 
-    /** Session key: unix time until which hide / star need no admin PIN. */
+    /** Photo tags, edited from the album page (admin PIN), kept out of git: {path: [tag, ...]}. */
+    private const TAGS_FILE = 'anh-cuoi-tags.json';
+
+    private const MAX_TAGS = 20;
+
+    private const MAX_TAG_LENGTH = 40;
+
+    /** Session key: unix time until which hide / star / tags need no admin PIN. */
     private const ADMIN_SESSION = 'album_admin_until';
 
     /**
@@ -42,6 +49,29 @@ class WeddingPhotoController extends Controller
         }
         $all = $tabs[$cat]['photos'];
 
+        // ?tag= narrows the open tab to photos carrying that tag (case-insensitive).
+        // Tag counts are for the open tab, so the tag row matches what's on screen.
+        $tagMap = $this->tagMap();
+        $tagCounts = [];
+        foreach ($all as $photo) {
+            foreach ($tagMap[$this->path($photo)] ?? [] as $t) {
+                $tagCounts[$t] = ($tagCounts[$t] ?? 0) + 1;
+            }
+        }
+        arsort($tagCounts);
+        $tag = $this->normalizeTag((string) $request->query('tag', ''));
+        if ($tag !== '') {
+            $key = mb_strtolower($tag);
+            foreach (array_keys($tagCounts) as $t) {
+                if (mb_strtolower($t) === $key) {
+                    $tag = $t;
+                }
+            }
+            $all = array_values(array_filter($all, fn (array $photo) => in_array(
+                $key, array_map('mb_strtolower', $tagMap[$this->path($photo)] ?? []), true
+            )));
+        }
+
         $page = max(1, (int) $request->query('page', 1));
         $lastPage = max(1, (int) ceil(count($all) / self::PER_PAGE));
         $page = min($page, $lastPage);
@@ -51,7 +81,8 @@ class WeddingPhotoController extends Controller
 
         $starred = array_flip($this->listFile(self::HIGHLIGHT_FILE, 'highlight'));
         $items = array_map(fn (array $photo) => $photo + [
-            'star' => isset($starred[self::FOLDER.'/'.$photo['name'].'.'.$photo['ext']]),
+            'star' => isset($starred[$this->path($photo)]),
+            'tags' => $tagMap[$this->path($photo)] ?? [],
         ], array_slice($all, $offset, self::PER_PAGE));
 
         $photos = new LengthAwarePaginator(
@@ -63,6 +94,9 @@ class WeddingPhotoController extends Controller
         );
         if ($cat !== '') {
             $photos->appends('cat', $cat);
+        }
+        if ($tag !== '') {
+            $photos->appends('tag', $tag);
         }
 
         if ($request->query('format') === 'json') {
@@ -80,6 +114,9 @@ class WeddingPhotoController extends Controller
             'offset' => $offset,
             'total' => count($all),
             'cat' => $cat,
+            'tag' => $tag,
+            'tagCounts' => $tagCounts,
+            'allTags' => $this->allTags($tagMap),
             'adminSeconds' => $this->adminSecondsLeft($request),
             'tabs' => array_map(fn (array $tab) => [
                 'name' => $tab['name'],
@@ -168,8 +205,90 @@ class WeddingPhotoController extends Controller
     /** Admin PIN check, then add/remove one photo path in a storage/app JSON list. */
     private function adminListAction(Request $request, string $file, string $key, bool $add, string $note)
     {
-        // A correct PIN opens an admin window in the session (see adminSecondsLeft);
-        // inside it no PIN is needed.
+        if ($denied = $this->adminGate($request)) {
+            return $denied;
+        }
+        $seconds = $this->adminSecondsLeft($request);
+
+        if ($request->boolean('check')) {
+            return response()->json(['ok' => true, 'seconds' => $seconds]);
+        }
+
+        $path = (string) $request->input('path', '');
+        if (! $this->isKnownPath($path)) {
+            return response()->json(['ok' => false, 'error' => 'path'], 404);
+        }
+
+        // Read-modify-write under an exclusive file lock (two admins at once).
+        $this->updateJson($file, function (array $data) use ($key, $path, $add, $note) {
+            $list = $data[$key] ?? [];
+            if ($add === in_array($path, $list, true)) {
+                return null; // nothing to change
+            }
+            $list = $add ? [...$list, $path] : array_values(array_diff($list, [$path]));
+
+            return ['note' => $note, $key => array_values($list)];
+        });
+
+        return response()->json(['ok' => true, 'on' => $add, 'seconds' => $seconds]);
+    }
+
+    /**
+     * POST /anh-cuoi/tags — replace one photo's tags: {path, tags: [..]} (admin PIN,
+     * same "check" flow as hide()). Tags are trimmed, deduplicated case-insensitively,
+     * at most 20 a photo and 40 characters each. Returns the saved tags and the
+     * album-wide tag list (for autocomplete).
+     */
+    public function tags(Request $request)
+    {
+        if ($denied = $this->adminGate($request)) {
+            return $denied;
+        }
+        $seconds = $this->adminSecondsLeft($request);
+
+        if ($request->boolean('check')) {
+            return response()->json(['ok' => true, 'seconds' => $seconds]);
+        }
+
+        $path = (string) $request->input('path', '');
+        if (! $this->isKnownPath($path)) {
+            return response()->json(['ok' => false, 'error' => 'path'], 404);
+        }
+
+        $tags = [];
+        foreach ((array) $request->input('tags', []) as $t) {
+            $t = $this->normalizeTag((string) $t);
+            if ($t !== '' && ! isset($tags[mb_strtolower($t)])) {
+                $tags[mb_strtolower($t)] = $t;
+            }
+        }
+        $tags = array_slice(array_values($tags), 0, self::MAX_TAGS);
+
+        $map = $this->updateJson(self::TAGS_FILE, function (array $data) use ($path, $tags) {
+            $map = $data['tags'] ?? [];
+            if ($tags) {
+                $map[$path] = $tags;
+            } else {
+                unset($map[$path]);
+            }
+            ksort($map, SORT_NATURAL);
+
+            return [
+                'note' => 'Tag của ảnh, sửa từ trang /anh-cuoi (nút Tags + PIN quản trị). Lọc bằng ?tag=…',
+                'tags' => $map,
+            ];
+        })['tags'];
+
+        return response()->json(['ok' => true, 'tags' => $tags, 'all' => $this->allTags($map), 'seconds' => $seconds]);
+    }
+
+    /**
+     * Admin PIN check shared by hide / star / tags. A correct PIN opens an admin
+     * window in the session (see adminSecondsLeft) in which no PIN is needed;
+     * every admin action renews it. Returns an error response, or null when allowed.
+     */
+    private function adminGate(Request $request)
+    {
         if ($this->adminSecondsLeft($request) === 0) {
             // Wrong admin PINs: at most 5 a minute per IP (a 4-digit PIN can't be brute-forced).
             $limitKey = 'album-admin-pin|'.$request->ip();
@@ -185,37 +304,72 @@ class WeddingPhotoController extends Controller
         }
         // Open or renew the window: it lasts N minutes after the last admin action.
         $request->session()->put(self::ADMIN_SESSION, time() + 60 * max(1, (int) config('wedding.album_admin_minutes', 5)));
-        $seconds = $this->adminSecondsLeft($request);
 
-        if ($request->boolean('check')) {
-            return response()->json(['ok' => true, 'seconds' => $seconds]);
+        return null;
+    }
+
+    private function path(array $photo): string
+    {
+        return self::FOLDER.'/'.$photo['name'].'.'.$photo['ext'];
+    }
+
+    private function isKnownPath(string $path): bool
+    {
+        return in_array($path, array_map(fn (array $photo) => $this->path($photo), $this->photos()), true);
+    }
+
+    /** One tag cleaned up: single spaces, no control characters, at most 40 characters. */
+    private function normalizeTag(string $tag): string
+    {
+        $tag = trim(preg_replace('/[\s\p{C}]+/u', ' ', $tag) ?? '');
+
+        return mb_substr(trim($tag, " ,#"), 0, self::MAX_TAG_LENGTH);
+    }
+
+    /** {path: [tag, ...]} from storage/app/anh-cuoi-tags.json. */
+    private function tagMap(): array
+    {
+        $file = storage_path('app/'.self::TAGS_FILE);
+
+        return is_file($file) ? (json_decode((string) file_get_contents($file), true)['tags'] ?? []) : [];
+    }
+
+    /** Every tag used in the album, most used first. */
+    private function allTags(array $map): array
+    {
+        $counts = [];
+        foreach ($map as $tags) {
+            foreach ($tags as $t) {
+                $counts[$t] = ($counts[$t] ?? 0) + 1;
+            }
         }
+        arsort($counts);
 
-        $path = (string) $request->input('path', '');
-        $known = array_map(fn (array $photo) => self::FOLDER.'/'.$photo['name'].'.'.$photo['ext'], $this->photos());
-        if (! in_array($path, $known, true)) {
-            return response()->json(['ok' => false, 'error' => 'path'], 404);
-        }
+        return array_keys($counts);
+    }
 
-        // Read-modify-write under an exclusive file lock (two admins at once).
+    /**
+     * Read-modify-write a storage/app JSON file under an exclusive lock.
+     * $change gets the current data and returns the new data, or null to leave it.
+     * Returns the data as it now stands.
+     */
+    private function updateJson(string $file, callable $change): array
+    {
         $fh = fopen(storage_path('app/'.$file), 'c+');
         flock($fh, LOCK_EX);
-        $list = json_decode(stream_get_contents($fh) ?: '[]', true)[$key] ?? [];
-        $has = in_array($path, $list, true);
-        if ($add !== $has) {
-            $list = $add ? [...$list, $path] : array_values(array_diff($list, [$path]));
+        $data = json_decode(stream_get_contents($fh) ?: '[]', true) ?: [];
+        $new = $change($data);
+        if ($new !== null) {
             ftruncate($fh, 0);
             rewind($fh);
-            fwrite($fh, json_encode([
-                'note' => $note,
-                $key => array_values($list),
-            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            fwrite($fh, json_encode($new, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             fflush($fh);
+            $data = $new;
         }
         flock($fh, LOCK_UN);
         fclose($fh);
 
-        return response()->json(['ok' => true, 'on' => $add, 'seconds' => $seconds]);
+        return $data;
     }
 
     /** Seconds left in this visitor's admin window (0 = PIN needed). */
