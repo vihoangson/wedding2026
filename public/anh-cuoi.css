@@ -25,6 +25,9 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* The hidden attribute must always win over display: grid/flex set below
+   (otherwise an invisible modal can cover the viewer and swallow taps). */
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
     margin: 0;
