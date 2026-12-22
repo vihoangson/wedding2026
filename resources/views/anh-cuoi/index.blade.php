@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Be+Vietnam+Pro:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/anh-cuoi.css?v=5">
+    <link rel="stylesheet" href="/anh-cuoi.css?v=6">
 </head>
 <body>
 
@@ -44,7 +44,7 @@
         <i aria-hidden="true"></i>
         <span>{{ $total }} khoảnh khắc</span>
     </div>
-    <p class="hero-hint">Chạm vào ảnh để xem lớn · vuốt hoặc dùng phím ← → để chuyển ảnh</p>
+    <p class="hero-hint">Chạm vào ảnh để xem lớn · chạm 2 lần để phóng to · vuốt hoặc dùng phím ← → để chuyển ảnh</p>
 </section>
 
 {{-- ============ CATEGORY TABS ============ --}}
@@ -275,6 +275,7 @@
         if (!t) { if (playTimer) togglePlay(false); return; }
 
         current = idx;
+        resetZoom(false);
         const url = t.getAttribute('href');
         lb.classList.add('is-loading');
         lbImg.classList.remove('is-in');
@@ -299,6 +300,7 @@
 
     function close() {
         togglePlay(false);
+        resetZoom(false);
         lb.classList.remove('is-open');
         document.body.classList.remove('lb-open');
         setTimeout(() => { lb.hidden = true; lbImg.removeAttribute('src'); }, 250);
@@ -347,12 +349,130 @@
         else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
     });
 
-    // Swipe left/right to change photo, swipe down to close.
-    let sx = 0, sy = 0;
-    lbStage.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    // ----- Zoom: double tap / double click, drag to pan, pinch -----
+    const ZOOM = 2.5, MAX_ZOOM = 4;
+    let z = 1, tx = 0, ty = 0;
+
+    // Unscaled size and resting centre of the photo (undoing the current transform).
+    function base() {
+        const r = lbImg.getBoundingClientRect();
+        return { w: r.width / z, h: r.height / z, cx: r.left + r.width / 2 - tx, cy: r.top + r.height / 2 - ty };
+    }
+
+    // Keep the enlarged photo covering the screen: no empty gap at an edge.
+    function clampPan() {
+        const b = base();
+        const fit = (t, size, c, view) => {
+            const half = size * z / 2;
+            return size * z <= view ? 0 : Math.min(half - c, Math.max(view - c - half, t));
+        };
+        tx = fit(tx, b.w, b.cx, innerWidth);
+        ty = fit(ty, b.h, b.cy, innerHeight);
+    }
+
+    function applyZoom(animate) {
+        lbImg.classList.toggle('no-anim', !animate);
+        lbImg.style.transform = z > 1 ? 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')' : '';
+        lb.classList.toggle('is-zoomed', z > 1);
+    }
+
+    // Zoom to `nz`, keeping the photo point under (x, y) where it is on screen.
+    function zoomAt(x, y, nz) {
+        const b = base();
+        const px = (x - b.cx - tx) / z, py = (y - b.cy - ty) / z;
+        z = nz;
+        tx = x - b.cx - px * z;
+        ty = y - b.cy - py * z;
+        clampPan();
+    }
+
+    function resetZoom(animate) { z = 1; tx = 0; ty = 0; applyZoom(animate); }
+
+    function toggleZoom(x, y) {
+        togglePlay(false);
+        if (z > 1) { resetZoom(true); return; }
+        zoomAt(x, y, ZOOM);
+        applyZoom(true);
+    }
+
+    // Desktop: double click to zoom, drag with the mouse to pan.
+    lbImg.addEventListener('dblclick', e => toggleZoom(e.clientX, e.clientY));
+    lbImg.addEventListener('mousedown', e => {
+        if (z === 1) return;
+        e.preventDefault();
+        const mx = e.clientX, my = e.clientY, ox = tx, oy = ty;
+        const move = ev => { tx = ox + ev.clientX - mx; ty = oy + ev.clientY - my; clampPan(); applyZoom(false); };
+        const up = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', up); };
+        addEventListener('mousemove', move);
+        addEventListener('mouseup', up);
+    });
+
+    // Touch: double tap zooms, one finger pans while zoomed, two fingers pinch.
+    // Not zoomed: swipe left/right changes photo, swipe down closes.
+    let sx = 0, sy = 0, ox = 0, oy = 0, moved = false, pinch = null;
+    let lastTap = 0, lastX = 0, lastY = 0;
+    const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
+    function startDrag(touch) { sx = touch.clientX; sy = touch.clientY; ox = tx; oy = ty; }
+
+    lbStage.addEventListener('touchstart', e => {
+        if (e.touches.length === 2) {
+            togglePlay(false);
+            pinch = { d: dist(e.touches[0], e.touches[1]), z: z };
+            moved = true;
+            return;
+        }
+        startDrag(e.touches[0]);
+        moved = false;
+    }, { passive: true });
+
+    lbStage.addEventListener('touchmove', e => {
+        if (pinch && e.touches.length === 2) {
+            e.preventDefault();
+            const [a, b] = e.touches;
+            const nz = Math.min(MAX_ZOOM, Math.max(1, pinch.z * dist(a, b) / pinch.d));
+            zoomAt((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, nz);
+            applyZoom(false);
+            return;
+        }
+        const t = e.touches[0];
+        if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) moved = true;
+        if (z > 1) {
+            e.preventDefault();
+            tx = ox + t.clientX - sx;
+            ty = oy + t.clientY - sy;
+            clampPan();
+            applyZoom(false);
+        }
+    }, { passive: false });
+
     lbStage.addEventListener('touchend', e => {
-        const dx = e.changedTouches[0].clientX - sx;
-        const dy = e.changedTouches[0].clientY - sy;
+        if (pinch) {
+            if (e.touches.length < 2) {
+                pinch = null;
+                if (z < 1.1) resetZoom(true);
+                // One finger still down: carry on panning from here without a jump.
+                if (e.touches.length === 1) startDrag(e.touches[0]);
+            }
+            return;
+        }
+        if (e.touches.length) return;
+
+        const t = e.changedTouches[0];
+        if (!moved) {
+            const now = Date.now();
+            if (now - lastTap < 300 && Math.hypot(t.clientX - lastX, t.clientY - lastY) < 40) {
+                e.preventDefault(); // no synthetic click / dblclick
+                lastTap = 0;
+                toggleZoom(t.clientX, t.clientY);
+            } else {
+                lastTap = now; lastX = t.clientX; lastY = t.clientY;
+            }
+            return;
+        }
+        if (z > 1) return; // that was a pan
+
+        const dx = t.clientX - sx, dy = t.clientY - sy;
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { togglePlay(false); dx < 0 ? next() : prev(); }
         else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) close();
     });

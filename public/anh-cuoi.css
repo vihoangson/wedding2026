@@ -265,6 +265,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
     user-select: none; -webkit-user-drag: none;
 }
 .lb-stage img.is-in { opacity: 1; transform: none; }
+/* Zoom (double tap / pinch): JS sets the transform; the browser's own gestures are off here. */
+.lightbox { overflow: hidden; }
+.lb-stage { touch-action: none; }
+.lb-stage img { cursor: zoom-in; will-change: transform; transform-origin: center; }
+.lb-stage img.no-anim { transition: opacity .35s var(--ease); }
+.lightbox.is-zoomed .lb-stage img { cursor: grab; box-shadow: none; border-radius: 0; }
+.lightbox.is-zoomed .lb-stage img:active { cursor: grabbing; }
+.lightbox.is-zoomed .lb-nav { opacity: 0; pointer-events: none; }
 .lb-spinner { position: absolute; width: 28px; height: 28px; }
 .lightbox.is-loading .lb-spinner { display: block; }
 
