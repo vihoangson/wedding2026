@@ -211,10 +211,10 @@
 
         <div class="venue-grid">
             <div class="venue-card reveal">
-                <div class="venue-maps">
-                    @foreach(config('wedding.venue_images', []) as $venueImage)
+                <div class="venue-maps d-none">
+                    <!-- @foreach(config('wedding.venue_images', []) as $venueImage)
                         <img src="{{ $venueImage['url'] }}" alt="{{ $venueImage['alt'] }}" loading="lazy">
-                    @endforeach
+                    @endforeach -->
                 </div>
                 <div class="venue-info">
                     <h3>{{ config('wedding.venue_full_name') }}</h3>
