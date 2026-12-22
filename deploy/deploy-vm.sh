@@ -5,6 +5,9 @@ set -e
 export DOCKERHUB_USER="your-dockerhub-username"
 export TAG="${1:-latest}"   # ví dụ: ./deploy-vm.sh v1.0.2
 
+# Network dùng chung (external trong docker-compose.yml): compose không tự tạo
+docker network inspect shared_net >/dev/null 2>&1 || docker network create shared_net
+
 echo ">> Kéo image mới nhất từ Docker Hub"
 docker compose pull
 

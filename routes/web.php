@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardInviteController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\MediaConfigController;
 use App\Http\Controllers\MemoryController;
+use App\Http\Controllers\WeddingPhotoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -36,6 +37,9 @@ Route::get('/thiep-cuoi', [InviteController::class, 'index'])->name('thiep-cuoi'
 
 // Facebook-style timeline of "our" memories.
 Route::get('/memorize', [MemoryController::class, 'index'])->name('memorize');
+
+// Wedding photo album from the S3 "small" folder, 20 photos a page.
+Route::get('/anh-cuoi', [WeddingPhotoController::class, 'index'])->name('anh-cuoi');
 
 // Elegant greenery-framed invitation profile card.
 Route::get('/about-us', [AboutUsController::class, 'index'])->name('about-us');

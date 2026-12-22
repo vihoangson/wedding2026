@@ -62,8 +62,6 @@
                 <span>{{ $weddingDate->format('Y') }}</span>
             </div>
             <p class="hero-meta">{{ $weddingDayName }} &nbsp;·&nbsp; {{ config('wedding.wedding_time') }} &nbsp;·&nbsp; {{ config('wedding.venue_name') }}</p>
-
-            <a href="#rsvpForm" class="btn btn-rose hero-cta">Xác nhận tham dự</a>
         </div>
         <a href="#story" class="hero-scroll" aria-label="Cuộn xuống">
             <span></span>
@@ -201,42 +199,6 @@
     </section>
     @endif
 
-    {{-- ============ VENUE + CALENDAR ============ --}}
-    <section class="section section-paper" id="venueSection">
-        <div class="section-head reveal">
-            <p class="kicker">The venue</p>
-            <h2 class="title">Địa điểm & Lịch cưới</h2>
-            <svg class="flourish" aria-hidden="true"><use href="#flourish"/></svg>
-        </div>
-123
-        <div class="venue-grid">
-            <div class="venue-card reveal">
-                <div class="venue-maps d-none">
-                    <!-- @foreach(config('wedding.venue_images', []) as $venueImage)
-                        <img src="{{ $venueImage['url'] }}" alt="{{ $venueImage['alt'] }}" loading="lazy">
-                    @endforeach -->
-                </div>
-                <div class="venue-info">
-                    <h3>{{ config('wedding.venue_full_name') }}</h3>
-                    <p>{{ config('wedding.venue_location') }}, Việt Nam</p>
-                    <a href="{{ $mapsUrl }}" class="btn btn-outline" target="_blank" rel="noopener noreferrer">Chỉ đường Google Maps</a>
-                </div>
-            </div>
-
-            <div class="calendar reveal" id="calendarSection">
-                <div class="calendar-header">
-                    <button class="calendar-nav-btn" id="prevMonth" aria-label="Tháng trước">‹</button>
-                    <div class="calendar-month-year" id="monthYearDisplay"></div>
-                    <button class="calendar-nav-btn" id="nextMonth" aria-label="Tháng sau">›</button>
-                </div>
-                <div class="calendar-weekdays">
-                    <div>CN</div><div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div>
-                </div>
-                <div class="calendar-days" id="calendarDays"></div>
-            </div>
-        </div>
-    </section>
-
     {{-- ============ RSVP ============ --}}
     <section class="section section-blush" id="rsvpSection">
         <div class="section-head reveal">
@@ -298,20 +260,6 @@
         </div>
     </section>
 
-    {{-- ============ GIFT ============ --}}
-    <section class="section section-paper" id="giftSection">
-        <div class="section-head reveal">
-            <p class="kicker">Gift</p>
-            <h2 class="title">Hộp mừng cưới</h2>
-            <p class="lead">Sự hiện diện của bạn là món quà quý giá nhất. Nếu muốn gửi thêm lời chúc phúc, bạn có thể dùng mã bên dưới.</p>
-        </div>
-        <button type="button" class="envelope reveal" id="hongbaoBtn" aria-label="Mở hộp mừng cưới">
-            <span class="envelope-flap" aria-hidden="true"></span>
-            <span class="envelope-seal" aria-hidden="true">{{ config('wedding.groom_initial') }}{{ config('wedding.bride_initial') }}</span>
-            <span class="envelope-label">Chạm để mở</span>
-        </button>
-    </section>
-
     {{-- ============ FOOTER ============ --}}
     <footer class="footer">
         <div class="monogram" aria-hidden="true">
@@ -338,28 +286,6 @@
     <div class="modal-body modal-video">
         <button class="modal-close" id="videoModalClose" aria-label="Đóng">&times;</button>
         <div class="video-modal-frame" id="videoModalFrame"></div>
-    </div>
-</div>
-
-<div class="modal hongbao-modal" id="hongbaoModal">
-    <div class="modal-overlay hongbao-modal-overlay"></div>
-    <div class="modal-body modal-card hongbao-modal-content">
-        <button class="modal-close" id="hongbaoClose" aria-label="Đóng">&times;</button>
-        <p class="kicker">With love</p>
-        <h3 class="modal-title">Mừng cưới</h3>
-        <div class="qr">
-            <img src="{{ config('wedding.bank_qr_image') }}" alt="QR code chuyển khoản mừng cưới" width="220" height="220">
-        </div>
-        <dl class="bank">
-            <div><dt>Chủ tài khoản</dt><dd>{{ config('wedding.bank_account_owner') }}</dd></div>
-            <div>
-                <dt>Số tài khoản</dt>
-                <dd>{{ config('wedding.bank_account') }}
-                    <button type="button" class="copy-btn" onclick="copyToClipboard('{{ config('wedding.bank_account') }}')">Sao chép</button>
-                </dd>
-            </div>
-        </dl>
-        <p class="modal-note">Cảm ơn bạn đã gửi lời chúc phúc đến chúng tôi.</p>
     </div>
 </div>
 
@@ -408,55 +334,9 @@
 
 <script>
 (function () {
-    // ----- Calendar -----
-    const monthNames = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6',
-        'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
-    const [wy, wm] = WEDDING_DATE_ONLY.split('-').map(Number);
-    let display = new Date(wy, wm - 1, 1);
-
-    function renderCalendar() {
-        const year = display.getFullYear();
-        const month = display.getMonth();
-        document.getElementById('monthYearDisplay').textContent = monthNames[month] + ' · ' + year;
-
-        const firstDay = new Date(year, month, 1).getDay();
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const daysInPrev = new Date(year, month, 0).getDate();
-        const today = new Date();
-        const box = document.getElementById('calendarDays');
-        box.innerHTML = '';
-
-        function cell(text, cls) {
-            const el = document.createElement('div');
-            el.className = 'calendar-day' + (cls ? ' ' + cls : '');
-            el.textContent = text;
-            box.appendChild(el);
-            return el;
-        }
-
-        for (let i = firstDay - 1; i >= 0; i--) cell(daysInPrev - i, 'other-month');
-        for (let d = 1; d <= daysInMonth; d++) {
-            const dateStr = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-            const el = cell(d);
-            if (dateStr === WEDDING_DATE_ONLY) { el.classList.add('wedding-date'); el.title = 'Ngày cưới'; }
-            if (d === today.getDate() && month === today.getMonth() && year === today.getFullYear()) el.classList.add('today');
-        }
-        const rest = (7 - (box.children.length % 7)) % 7;
-        for (let d = 1; d <= rest; d++) cell(d, 'other-month');
-    }
-
-    document.getElementById('prevMonth').addEventListener('click', () => { display.setMonth(display.getMonth() - 1); renderCalendar(); });
-    document.getElementById('nextMonth').addEventListener('click', () => { display.setMonth(display.getMonth() + 1); renderCalendar(); });
-    renderCalendar();
-
-    // ----- Modals (gift + video) -----
+    // ----- Modals (video) -----
     function openModal(modal) { modal.classList.add('active'); document.body.classList.add('modal-open'); }
     function closeModal(modal) { modal.classList.remove('active'); document.body.classList.remove('modal-open'); }
-
-    const gift = document.getElementById('hongbaoModal');
-    document.getElementById('hongbaoBtn').addEventListener('click', () => openModal(gift));
-    document.getElementById('hongbaoClose').addEventListener('click', () => closeModal(gift));
-    gift.querySelector('.modal-overlay').addEventListener('click', () => closeModal(gift));
 
     const player = document.getElementById('videoPlayer');
     const videoModal = document.getElementById('videoModal');
@@ -479,7 +359,6 @@
 
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        if (gift.classList.contains('active')) closeModal(gift);
         if (videoModal.classList.contains('active')) closeVideo();
     });
 
