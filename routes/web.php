@@ -49,6 +49,9 @@ Route::post('/anh-cuoi/unlock', [AlbumPinController::class, 'unlock'])
 Route::post('/anh-cuoi/hide', [WeddingPhotoController::class, 'hide'])
     ->middleware(['album.pin', 'throttle:album-hide'])
     ->name('anh-cuoi.hide');
+Route::post('/anh-cuoi/highlight', [WeddingPhotoController::class, 'highlight'])
+    ->middleware(['album.pin', 'throttle:album-hide'])
+    ->name('anh-cuoi.highlight');
 
 // Elegant greenery-framed invitation profile card.
 Route::get('/about-us', [AboutUsController::class, 'index'])->name('about-us');

@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Be+Vietnam+Pro:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/anh-cuoi.css?v=11">
+    <link rel="stylesheet" href="/anh-cuoi.css?v=12">
 </head>
 <body>
 
@@ -68,9 +68,10 @@
         <div class="grid" id="grid" data-next="{{ $photos->nextPageUrl() ? $photos->nextPageUrl().'&format=json' : '' }}">
             @foreach($photos->items() as $i => $photo)
                 @php $n = $offset + $i + 1; @endphp
-                <a href="{{ $photo['url'] }}" class="tile {{ in_array($i, [0, 11]) ? 'tile-big' : '' }}" data-index="{{ $n - 1 }}" data-path="small/{{ $photo['name'] }}.{{ $photo['ext'] }}" style="--d: {{ $i % 10 }}" aria-label="Xem ảnh {{ $n }}">
+                <a href="{{ $photo['url'] }}" class="tile {{ in_array($i, [0, 11]) ? 'tile-big' : '' }}" data-index="{{ $n - 1 }}" data-path="small/{{ $photo['name'] }}.{{ $photo['ext'] }}" @if($photo['star'] ?? false) data-star="1" @endif style="--d: {{ $i % 10 }}" aria-label="Xem ảnh {{ $n }}">
                     <img src="{{ $photo['url'] }}" alt="Ảnh cưới {{ $n }}" loading="{{ $i < 4 ? 'eager' : 'lazy' }}" decoding="async">
                     <span class="tile-no">{{ str_pad($n, 3, '0', STR_PAD_LEFT) }}</span>
+                    @if($photo['star'] ?? false)<span class="tile-star" title="Nổi bật"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>@endif
                     <span class="tile-zoom" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
                     </span>
@@ -126,6 +127,9 @@
             <a class="lb-btn" id="lbOpen" href="#" target="_blank" rel="noopener" aria-label="Mở ảnh gốc">
                 <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
             </a>
+            <button type="button" class="lb-btn" id="lbStar" aria-label="Đánh dấu nổi bật" title="Đánh dấu nổi bật">
+                <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+            </button>
             <button type="button" class="lb-btn" id="lbHide" aria-label="Ẩn ảnh này" title="Ẩn ảnh này">
                 <svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.4 3.4M6.6 6.6C4.4 8 3 10.2 2.5 12c1 2.5 4.5 7 9.5 7 1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
             </button>
@@ -150,7 +154,7 @@
     </button>
     <div class="lb-progress"><span id="lbProgress"></span></div>
 
-    {{-- Hide photo: admin PIN, then confirm --}}
+    {{-- Hide / highlight photo: admin PIN, then confirm --}}
     <div class="hide-modal" id="hideModal" hidden>
         <div class="hide-card" role="dialog" aria-modal="true" aria-labelledby="hideTitle">
             <button type="button" class="hide-x" data-hide-cancel aria-label="Đóng">
@@ -158,7 +162,7 @@
             </button>
 
             <div class="hide-step" data-step="pin">
-                <div class="hide-icon"><svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.4 3.4M6.6 6.6C4.4 8 3 10.2 2.5 12c1 2.5 4.5 7 9.5 7 1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></div>
+                <div class="hide-icon" id="admIcon"><svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.4 3.4M6.6 6.6C4.4 8 3 10.2 2.5 12c1 2.5 4.5 7 9.5 7 1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></div>
                 <h3 id="hideTitle">Ẩn ảnh này</h3>
                 <p class="hide-msg" id="hidePinMsg">Nhập mã quản trị để tiếp tục</p>
                 <div class="hide-dots" id="hideDots" aria-hidden="true">
@@ -178,7 +182,7 @@
 
             <div class="hide-step" data-step="confirm" hidden>
                 <img class="hide-thumb" id="hideThumb" alt="">
-                <h3>Ẩn ảnh <span id="hideNo"></span>?</h3>
+                <h3><span id="admVerb">Ẩn ảnh</span> <span id="hideNo"></span>?</h3>
                 <p class="hide-msg" id="hideConfirmMsg">Ảnh sẽ không còn hiện trong album với mọi người.</p>
                 <div class="hide-actions">
                     <button type="button" class="hide-btn" data-hide-cancel>Huỷ</button>
@@ -194,6 +198,9 @@
     let TOTAL = {{ $total }};
     let shift = 0; // photos hidden since load: the next page must start that many earlier
     const HIDE_URL = @json(route('anh-cuoi.hide'));
+    const STAR_URL = @json(route('anh-cuoi.highlight'));
+    const CAT = @json($cat);
+    const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
     const HIDE_PIN_LENGTH = {{ strlen((string) config('wedding.album_admin_pin')) }};
     const CSRF = @json(csrf_token());
     const grid = document.getElementById('grid');
@@ -220,9 +227,10 @@
     function tileHtml(photo, n, i) {
         const no = String(n).padStart(3, '0');
         const big = (i === 0 || i === 11) ? ' tile-big' : '';
-        return '<a href="' + photo.url + '" class="tile' + big + '" data-index="' + (n - 1) + '" data-path="small/' + photo.name + '.' + photo.ext + '" style="--d:' + (i % 10) + '" aria-label="Xem ảnh ' + n + '">'
+        return '<a href="' + photo.url + '" class="tile' + big + '" data-index="' + (n - 1) + '" data-path="small/' + photo.name + '.' + photo.ext + '"' + (photo.star ? ' data-star="1"' : '') + ' style="--d:' + (i % 10) + '" aria-label="Xem ảnh ' + n + '">'
             + '<img src="' + photo.url + '" alt="Ảnh cưới ' + n + '" loading="lazy" decoding="async">'
             + '<span class="tile-no">' + no + '</span>'
+            + (photo.star ? '<span class="tile-star" title="Nổi bật">' + STAR_SVG + '</span>' : '')
             + '<span class="tile-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span></a>';
     }
 
@@ -381,6 +389,7 @@
 
         lbImg.alt = 'Ảnh cưới ' + (idx + 1);
         lbCounter.textContent = (idx + 1) + ' / ' + TOTAL;
+        markStar(!!t.dataset.star);
         document.getElementById('lbPrev').disabled = idx === 0;
         document.getElementById('lbNext').disabled = idx >= TOTAL - 1;
         preload(idx + 1); preload(idx - 1);
@@ -450,15 +459,39 @@
         else if (e.key === 'ArrowRight') { togglePlay(false); next(); }
         else if (e.key === 'ArrowLeft') { togglePlay(false); prev(); }
         else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+        else if (e.key === 's' || e.key === 'S') openAdmin(tileAt(current) && tileAt(current).dataset.star ? 'unstar' : 'star');
     });
 
-    // ----- Hide photo: admin PIN -> confirm -> add to the hidden list -----
+    // ----- Admin actions (hide / highlight): admin PIN -> confirm -> save -----
+    // A correct PIN opens an admin window on the server session (5 minutes by default,
+    // renewed on every action, kept across reloads); inside it only the confirm step shows.
     const hideModal = document.getElementById('hideModal');
     const hideDots = Array.from(document.getElementById('hideDots').children);
     const hidePinMsg = document.getElementById('hidePinMsg');
     const hideConfirmBtn = document.getElementById('hideConfirm');
     const hideConfirmMsg = document.getElementById('hideConfirmMsg');
-    let hidePin = '', hideBusy = false, hideIdx = -1;
+    const admIcon = document.getElementById('admIcon');
+    const lbStar = document.getElementById('lbStar');
+    const HIDE_ICON = admIcon.innerHTML;
+    const ACTIONS = {
+        hide: { url: HIDE_URL, icon: HIDE_ICON, title: 'Ẩn ảnh này', verb: 'Ẩn ảnh', btn: 'Ẩn ảnh', busy: 'Đang ẩn…',
+            msg: 'Ảnh sẽ không còn hiện trong album với mọi người.', fail: 'Không ẩn được ảnh này, thử lại nhé.' },
+        star: { url: STAR_URL, icon: STAR_SVG, star: true, on: true, title: 'Đánh dấu nổi bật', verb: 'Thêm vào Nổi bật ảnh', btn: '★ Nổi bật', busy: 'Đang lưu…',
+            msg: 'Ảnh sẽ vào danh sách «Nổi bật» để lọc nhanh.', fail: 'Không lưu được, thử lại nhé.' },
+        unstar: { url: STAR_URL, icon: STAR_SVG, star: true, on: false, title: 'Bỏ nổi bật', verb: 'Bỏ nổi bật ảnh', btn: 'Bỏ nổi bật', busy: 'Đang lưu…',
+            msg: 'Ảnh sẽ được gỡ khỏi danh sách «Nổi bật».', fail: 'Không lưu được, thử lại nhé.' },
+    };
+    let action = ACTIONS.hide, hidePin = '', hideBusy = false, hideIdx = -1;
+    let adminUntil = Date.now() + {{ (int) $adminSeconds }} * 1000 - 3000; // 3s margin for clock / latency
+    const adminActive = () => Date.now() < adminUntil;
+    const adminRenew = seconds => { if (seconds) adminUntil = Date.now() + seconds * 1000 - 3000; };
+
+    function markStar(on) {
+        lbStar.classList.toggle('is-on', on);
+        const label = on ? 'Bỏ nổi bật' : 'Đánh dấu nổi bật';
+        lbStar.setAttribute('aria-label', label);
+        lbStar.title = label;
+    }
 
     function hideStep(name) {
         hideModal.querySelectorAll('.hide-step').forEach(el => el.hidden = el.dataset.step !== name);
@@ -468,13 +501,33 @@
 
     function hideMsg(el, text, error) { el.textContent = text; el.classList.toggle('is-error', !!error); }
 
-    function openHide() {
-        if (current < 0) return;
-        togglePlay(false);
-        hideIdx = current;
+    function askPin(text, error) {
         hidePin = ''; hideBusy = false; hideRender();
-        hideMsg(hidePinMsg, 'Nhập mã quản trị để tiếp tục');
+        hideMsg(hidePinMsg, text || 'Nhập mã quản trị để tiếp tục', error);
         hideStep('pin');
+    }
+
+    function showConfirm() {
+        const t = tileAt(hideIdx);
+        document.getElementById('hideThumb').src = t ? t.querySelector('img').src : '';
+        document.getElementById('hideNo').textContent = '#' + String(hideIdx + 1).padStart(3, '0');
+        hideMsg(hideConfirmMsg, action.msg);
+        hideConfirmBtn.textContent = action.btn;
+        hideConfirmBtn.disabled = false;
+        hideStep('confirm');
+        hideBusy = false;
+    }
+
+    function openAdmin(name) {
+        if (current < 0 || !tileAt(current)) return;
+        togglePlay(false);
+        action = ACTIONS[name];
+        hideIdx = current;
+        hideModal.classList.toggle('is-star', !!action.star);
+        admIcon.innerHTML = action.icon;
+        document.getElementById('hideTitle').textContent = action.title;
+        document.getElementById('admVerb').textContent = action.verb;
+        adminActive() ? showConfirm() : askPin();
         hideModal.hidden = false;
         requestAnimationFrame(() => hideModal.classList.add('is-open'));
     }
@@ -485,7 +538,7 @@
     }
 
     async function hideRequest(body) {
-        const res = await fetch(HIDE_URL, {
+        const res = await fetch(action.url, {
             method: 'POST',
             headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
             body: JSON.stringify(body),
@@ -511,13 +564,8 @@
             const r = await hideRequest({ pin: hidePin, check: true });
             if (r.status === 429) return pinFail('Sai nhiều lần, đợi 1 phút rồi thử lại.');
             if (!r.data.ok) return pinFail('Mã quản trị chưa đúng.');
-            const t = tileAt(hideIdx);
-            document.getElementById('hideThumb').src = t ? t.querySelector('img').src : '';
-            document.getElementById('hideNo').textContent = '#' + String(hideIdx + 1).padStart(3, '0');
-            hideMsg(hideConfirmMsg, 'Ảnh sẽ không còn hiện trong album với mọi người.');
-            hideConfirmBtn.disabled = false;
-            hideStep('confirm');
-            hideBusy = false;
+            adminRenew(r.data.seconds);
+            showConfirm();
         } catch (e) {
             pinFail('Không kết nối được, thử lại nhé.');
         }
@@ -532,6 +580,12 @@
         if (hidePinMsg.classList.contains('is-error')) hideMsg(hidePinMsg, 'Nhập mã quản trị để tiếp tục');
         hideRender();
         if (hidePin.length === HIDE_PIN_LENGTH) setTimeout(checkPin, 120);
+    }
+
+    const starTabCount = () => document.querySelector('.tab[href*="cat=noi-bat"] .tab-count');
+    function bumpStarTab(delta) {
+        const c = starTabCount();
+        if (c) c.textContent = Math.max(0, Number(c.textContent) + delta);
     }
 
     // Take the tile out of the grid and close the gap in numbering.
@@ -556,32 +610,61 @@
         if (activeCount) activeCount.textContent = Math.max(0, Number(activeCount.textContent) - 1);
     }
 
+    // Photo left this list: the next one slides into its spot (or the previous one at the end).
+    function dropFromViewer(idx) {
+        removeTile(idx);
+        if (TOTAL === 0) { close(); return; }
+        current = -1;
+        show(Math.min(idx, TOTAL - 1), 1);
+    }
+
+    function setTileStar(t, on) {
+        const badge = t.querySelector('.tile-star');
+        if (on) {
+            t.dataset.star = '1';
+            if (!badge) t.querySelector('.tile-no').insertAdjacentHTML('afterend', '<span class="tile-star" title="Nổi bật">' + STAR_SVG + '</span>');
+        } else {
+            delete t.dataset.star;
+            if (badge) badge.remove();
+        }
+    }
+
     hideConfirmBtn.addEventListener('click', async () => {
         const t = tileAt(hideIdx);
         if (!t || hideConfirmBtn.disabled) return;
         hideConfirmBtn.disabled = true;
-        hideMsg(hideConfirmMsg, 'Đang ẩn…');
+        hideMsg(hideConfirmMsg, action.busy);
         try {
-            const r = await hideRequest({ pin: hidePin, path: t.dataset.path });
+            const body = { pin: hidePin, path: t.dataset.path };
+            if (action.star) body.on = action.on;
+            const r = await hideRequest(body);
+            if (r.status === 422 && r.data.error === 'pin') { adminUntil = 0; askPin('Hết phiên quản trị, nhập lại mã nhé.', true); return; }
             if (!r.data.ok) {
-                hideMsg(hideConfirmMsg, r.status === 429 ? 'Thao tác quá nhanh, đợi 1 phút rồi thử lại.' : 'Không ẩn được ảnh này, thử lại nhé.', true);
+                hideMsg(hideConfirmMsg, r.status === 429 ? 'Thao tác quá nhanh, đợi 1 phút rồi thử lại.' : action.fail, true);
                 hideConfirmBtn.disabled = false;
                 return;
             }
+            adminRenew(r.data.seconds);
             closeHide();
-            removeTile(hideIdx);
-            // Stay in the viewer: the next photo slides into this spot (or the previous one at the end).
-            if (TOTAL === 0) { close(); return; }
-            const target = Math.min(hideIdx, TOTAL - 1);
-            current = -1;
-            show(target, 1);
+            if (!action.star) {
+                if (t.dataset.star && CAT !== 'noi-bat') bumpStarTab(-1);
+                dropFromViewer(hideIdx);
+            } else if (!action.on && CAT === 'noi-bat') {
+                dropFromViewer(hideIdx);
+            } else {
+                setTileStar(t, action.on);
+                bumpStarTab(action.on ? 1 : -1);
+                if (current === hideIdx) markStar(action.on);
+                pulse(lbStar);
+            }
         } catch (e) {
             hideMsg(hideConfirmMsg, 'Không kết nối được, thử lại nhé.', true);
             hideConfirmBtn.disabled = false;
         }
     });
 
-    document.getElementById('lbHide').addEventListener('click', openHide);
+    document.getElementById('lbHide').addEventListener('click', () => openAdmin('hide'));
+    lbStar.addEventListener('click', () => openAdmin(lbStar.classList.contains('is-on') ? 'unstar' : 'star'));
     document.getElementById('hidePad').addEventListener('click', e => {
         const b = e.target.closest('button');
         if (b) hidePress(b.dataset.key);

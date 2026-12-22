@@ -426,3 +426,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .hide-btn-danger { border-color: #b4434f; background: #b4434f; color: #fff; }
 .hide-btn-danger:hover { background: #9c3741; }
 .hide-btn:disabled { opacity: .6; pointer-events: none; }
+
+/* ---------- Highlight (star) ---------- */
+.tile-star {
+    position: absolute; z-index: 3; left: 9px; top: 9px; width: 26px; height: 26px;
+    display: grid; place-items: center; border-radius: 50%;
+    background: rgba(255, 255, 255, .92); color: #d39b2a;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+}
+.tile-star svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
+.lb-btn.is-on { color: #f2c14e; background: rgba(242, 193, 78, .18); }
+.lb-btn.is-on svg { fill: currentColor; }
+.hide-modal.is-star .hide-icon { color: #c98d17; background: #fbf1dc; }
+.hide-modal.is-star .hide-icon svg { fill: currentColor; }
+.hide-modal.is-star .hide-btn-danger { border-color: #c98d17; background: #c98d17; }
+.hide-modal.is-star .hide-btn-danger:hover { background: #ad7811; }

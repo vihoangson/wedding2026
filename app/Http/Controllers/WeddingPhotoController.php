@@ -19,6 +19,15 @@ class WeddingPhotoController extends Controller
     /** Photos hidden from the album page itself (admin PIN), kept out of git. */
     private const HIDDEN_FILE = 'anh-cuoi-hidden.json';
 
+    /** Highlighted ("star") photos, marked from the album page (admin PIN), kept out of git. */
+    private const HIGHLIGHT_FILE = 'anh-cuoi-highlight.json';
+
+    /** Slug of the filter tab listing the highlighted photos. */
+    private const HIGHLIGHT_TAB = 'noi-bat';
+
+    /** Session key: unix time until which hide / star need no admin PIN. */
+    private const ADMIN_SESSION = 'album_admin_until';
+
     /**
      * GET /anh-cuoi — wedding photo album from the S3 "small" folder,
      * 20 photos a page. ?format=json returns one page for infinite scroll.
@@ -40,8 +49,13 @@ class WeddingPhotoController extends Controller
         // page starts where the visitor actually is instead of skipping photos.
         $offset = max(0, ($page - 1) * self::PER_PAGE - max(0, (int) $request->query('shift', 0)));
 
+        $starred = array_flip($this->listFile(self::HIGHLIGHT_FILE, 'highlight'));
+        $items = array_map(fn (array $photo) => $photo + [
+            'star' => isset($starred[self::FOLDER.'/'.$photo['name'].'.'.$photo['ext']]),
+        ], array_slice($all, $offset, self::PER_PAGE));
+
         $photos = new LengthAwarePaginator(
-            array_slice($all, $offset, self::PER_PAGE),
+            $items,
             count($all),
             self::PER_PAGE,
             $page,
@@ -66,6 +80,7 @@ class WeddingPhotoController extends Controller
             'offset' => $offset,
             'total' => count($all),
             'cat' => $cat,
+            'adminSeconds' => $this->adminSecondsLeft($request),
             'tabs' => array_map(fn (array $tab) => [
                 'name' => $tab['name'],
                 'count' => count($tab['photos']),
@@ -85,7 +100,7 @@ class WeddingPhotoController extends Controller
         $file = resource_path('data/photo-categories.json');
         $data = is_file($file) ? (json_decode(file_get_contents($file), true) ?: []) : [];
         $categories = $data['categories'] ?? [];
-        $hidden = array_flip(array_merge($data['hidden'] ?? [], $this->pageHidden()));
+        $hidden = array_flip(array_merge($data['hidden'] ?? [], $this->listFile(self::HIDDEN_FILE, 'hidden')));
 
         $path = fn (array $photo) => self::FOLDER.'/'.$photo['name'].'.'.$photo['ext'];
         $photos = array_values(array_filter($photos, fn (array $photo) => ! isset($hidden[$path($photo)])));
@@ -97,6 +112,13 @@ class WeddingPhotoController extends Controller
 
         $tabs = ['' => ['name' => 'Tất cả', 'photos' => $photos]];
         $used = [];
+
+        // "Nổi bật": highlighted photos, in album order.
+        $starred = array_flip($this->listFile(self::HIGHLIGHT_FILE, 'highlight'));
+        $stars = array_values(array_filter($photos, fn (array $photo) => isset($starred[$path($photo)])));
+        if ($stars) {
+            $tabs[self::HIGHLIGHT_TAB] = ['name' => '★ Nổi bật', 'photos' => $stars];
+        }
 
         foreach ($categories as $category) {
             $list = [];
@@ -129,19 +151,44 @@ class WeddingPhotoController extends Controller
      */
     public function hide(Request $request)
     {
-        // Wrong admin PINs: at most 5 a minute per IP (a 4-digit PIN can't be brute-forced).
-        $limitKey = 'album-admin-pin|'.$request->ip();
-        if (RateLimiter::tooManyAttempts($limitKey, 5)) {
-            return response()->json(['ok' => false, 'error' => 'throttled'], 429);
-        }
-        $pin = preg_replace('/\D/', '', (string) $request->input('pin', ''));
-        if ($pin === '' || ! hash_equals((string) config('wedding.album_admin_pin'), $pin)) {
-            RateLimiter::hit($limitKey, 60);
+        return $this->adminListAction($request, self::HIDDEN_FILE, 'hidden', true,
+            'Ảnh bị ẩn từ trang /anh-cuoi (nút ẩn + PIN quản trị). Xoá dòng để hiện lại.');
+    }
 
-            return response()->json(['ok' => false, 'error' => 'pin'], 422);
+    /**
+     * POST /anh-cuoi/highlight — add a photo to the highlight ("Nổi bật") list,
+     * or take it out with "on": false. Same admin PIN + "check" flow as hide().
+     */
+    public function highlight(Request $request)
+    {
+        return $this->adminListAction($request, self::HIGHLIGHT_FILE, 'highlight', $request->boolean('on', true),
+            'Ảnh nổi bật đánh dấu từ trang /anh-cuoi (nút sao + PIN quản trị). Lọc bằng tab «Nổi bật» (?cat=noi-bat).');
+    }
+
+    /** Admin PIN check, then add/remove one photo path in a storage/app JSON list. */
+    private function adminListAction(Request $request, string $file, string $key, bool $add, string $note)
+    {
+        // A correct PIN opens an admin window in the session (see adminSecondsLeft);
+        // inside it no PIN is needed.
+        if ($this->adminSecondsLeft($request) === 0) {
+            // Wrong admin PINs: at most 5 a minute per IP (a 4-digit PIN can't be brute-forced).
+            $limitKey = 'album-admin-pin|'.$request->ip();
+            if (RateLimiter::tooManyAttempts($limitKey, 5)) {
+                return response()->json(['ok' => false, 'error' => 'throttled'], 429);
+            }
+            $pin = preg_replace('/\D/', '', (string) $request->input('pin', ''));
+            if ($pin === '' || ! hash_equals((string) config('wedding.album_admin_pin'), $pin)) {
+                RateLimiter::hit($limitKey, 60);
+
+                return response()->json(['ok' => false, 'error' => 'pin'], 422);
+            }
         }
+        // Open or renew the window: it lasts N minutes after the last admin action.
+        $request->session()->put(self::ADMIN_SESSION, time() + 60 * max(1, (int) config('wedding.album_admin_minutes', 5)));
+        $seconds = $this->adminSecondsLeft($request);
+
         if ($request->boolean('check')) {
-            return response()->json(['ok' => true]);
+            return response()->json(['ok' => true, 'seconds' => $seconds]);
         }
 
         $path = (string) $request->input('path', '');
@@ -150,33 +197,39 @@ class WeddingPhotoController extends Controller
             return response()->json(['ok' => false, 'error' => 'path'], 404);
         }
 
-        // Read-modify-write under an exclusive file lock (two admins hiding at once).
-        $file = storage_path('app/'.self::HIDDEN_FILE);
-        $fh = fopen($file, 'c+');
+        // Read-modify-write under an exclusive file lock (two admins at once).
+        $fh = fopen(storage_path('app/'.$file), 'c+');
         flock($fh, LOCK_EX);
-        $list = json_decode(stream_get_contents($fh) ?: '[]', true)['hidden'] ?? [];
-        if (! in_array($path, $list, true)) {
-            $list[] = $path;
+        $list = json_decode(stream_get_contents($fh) ?: '[]', true)[$key] ?? [];
+        $has = in_array($path, $list, true);
+        if ($add !== $has) {
+            $list = $add ? [...$list, $path] : array_values(array_diff($list, [$path]));
             ftruncate($fh, 0);
             rewind($fh);
             fwrite($fh, json_encode([
-                'note' => 'Ảnh bị ẩn từ trang /anh-cuoi (nút ẩn + PIN quản trị). Xoá dòng để hiện lại.',
-                'hidden' => array_values($list),
+                'note' => $note,
+                $key => array_values($list),
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             fflush($fh);
         }
         flock($fh, LOCK_UN);
         fclose($fh);
 
-        return response()->json(['ok' => true]);
+        return response()->json(['ok' => true, 'on' => $add, 'seconds' => $seconds]);
     }
 
-    /** Paths hidden from the page, stored in storage/app/anh-cuoi-hidden.json. */
-    private function pageHidden(): array
+    /** Seconds left in this visitor's admin window (0 = PIN needed). */
+    private function adminSecondsLeft(Request $request): int
     {
-        $file = storage_path('app/'.self::HIDDEN_FILE);
+        return max(0, (int) $request->session()->get(self::ADMIN_SESSION, 0) - time());
+    }
 
-        return is_file($file) ? (json_decode((string) file_get_contents($file), true)['hidden'] ?? []) : [];
+    /** One path list ($key) from a JSON file in storage/app; [] if missing. */
+    private function listFile(string $file, string $key): array
+    {
+        $file = storage_path('app/'.$file);
+
+        return is_file($file) ? (json_decode((string) file_get_contents($file), true)[$key] ?? []) : [];
     }
 
     /**

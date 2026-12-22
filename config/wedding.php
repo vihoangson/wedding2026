@@ -59,6 +59,9 @@ return [
 
     // ===== MÃ PIN QUẢN TRỊ ĐỂ ẨN ẢNH TRÊN /anh-cuoi =====
     'album_admin_pin' => env('ALBUM_ADMIN_PIN', '1133'),
+    // After a correct admin PIN, hide / star need no PIN for this many minutes
+    // (renewed on every admin action; kept in the server session, so reloads keep it).
+    'album_admin_minutes' => (int) env('ALBUM_ADMIN_MINUTES', 5),
 
     // ===== QUOTE =====
     'quote' => '"Sự hiện diện của bạn chính là món quà quý giá nhất, là niềm hạnh phúc trọn vẹn nhất trong ngày trọng đại của chúng tôi."',
