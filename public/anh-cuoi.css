@@ -273,6 +273,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .lightbox.is-zoomed .lb-stage img { cursor: grab; box-shadow: none; border-radius: 0; }
 .lightbox.is-zoomed .lb-stage img:active { cursor: grabbing; }
 .lightbox.is-zoomed .lb-nav { opacity: 0; pointer-events: none; }
+/* Small spinner in the corner while the sharper medium photo loads. */
+.lightbox.is-upgrading:not(.is-loading) .lb-spinner { display: block; top: 72px; right: 20px; width: 20px; height: 20px; }
 .lb-spinner { position: absolute; width: 28px; height: 28px; }
 .lightbox.is-loading .lb-spinner { display: block; }
 
