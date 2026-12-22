@@ -2,6 +2,10 @@
     "folder": "small",
     "total": 1623,
     "note": "from/to là số thứ tự ảnh (1-based) theo danh sách small/ sắp xếp theo tên, như trên trang /anh-cuoi",
+    "hidden": [
+        "small/small_ART09730.jpg",
+        "small/small_ART09731.jpg"
+    ],
     "categories": [
         {
             "slug": "chuan-bi-nha-trai",

@@ -70,20 +70,26 @@ class WeddingPhotoController extends Controller
     /**
      * Filter tabs keyed by slug ('' = all): "Tất cả", one per category in
      * resources/data/photo-categories.json (in the file's order), then
-     * "Ảnh khác" for photos that belong to no category.
+     * "Ảnh khác" for photos that belong to no category. Paths listed under
+     * "hidden" in the JSON are left out everywhere.
      */
     private function tabs(array $photos): array
     {
+        $file = resource_path('data/photo-categories.json');
+        $data = is_file($file) ? (json_decode(file_get_contents($file), true) ?: []) : [];
+        $categories = $data['categories'] ?? [];
+        $hidden = array_flip($data['hidden'] ?? []);
+
+        $path = fn (array $photo) => self::FOLDER.'/'.$photo['name'].'.'.$photo['ext'];
+        $photos = array_values(array_filter($photos, fn (array $photo) => ! isset($hidden[$path($photo)])));
+
         $byPath = [];
         foreach ($photos as $photo) {
-            $byPath[self::FOLDER.'/'.$photo['name'].'.'.$photo['ext']] = $photo;
+            $byPath[$path($photo)] = $photo;
         }
 
         $tabs = ['' => ['name' => 'Tất cả', 'photos' => $photos]];
         $used = [];
-
-        $file = resource_path('data/photo-categories.json');
-        $categories = is_file($file) ? (json_decode(file_get_contents($file), true)['categories'] ?? []) : [];
 
         foreach ($categories as $category) {
             $list = [];
