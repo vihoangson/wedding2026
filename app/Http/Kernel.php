@@ -64,5 +64,6 @@ class Kernel extends HttpKernel
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'dashboard.auth' => \App\Http\Middleware\EnsureDashboardLoggedIn::class,
+        'album.pin' => \App\Http\Middleware\EnsureAlbumUnlocked::class,
     ];
 }

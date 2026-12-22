@@ -53,6 +53,10 @@ return [
     // ⚠️ Đổi mật khẩu mặc định này trước khi đưa trang lên production!
     'dashboard_password' => env('DASHBOARD_PASSWORD', 'admin123'),
 
+    // ===== MÃ PIN XEM ALBUM ẢNH CƯỚI (/anh-cuoi) =====
+    // Chỉ gồm chữ số. Đổi PIN sẽ buộc mọi người nhập lại.
+    'album_pin' => env('ALBUM_PIN', '1122'),
+
     // ===== QUOTE =====
     'quote' => '"Sự hiện diện của bạn chính là món quà quý giá nhất, là niềm hạnh phúc trọn vẹn nhất trong ngày trọng đại của chúng tôi."',
 

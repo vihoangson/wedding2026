@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AboutUsController;
+use App\Http\Controllers\AlbumPinController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardInviteController;
@@ -39,7 +40,11 @@ Route::get('/thiep-cuoi', [InviteController::class, 'index'])->name('thiep-cuoi'
 Route::get('/memorize', [MemoryController::class, 'index'])->name('memorize');
 
 // Wedding photo album from the S3 "small" folder, 20 photos a page.
-Route::get('/anh-cuoi', [WeddingPhotoController::class, 'index'])->name('anh-cuoi');
+// Locked behind a numeric PIN (config wedding.album_pin); unlocking sets a long-lived cookie.
+Route::get('/anh-cuoi', [WeddingPhotoController::class, 'index'])->middleware('album.pin')->name('anh-cuoi');
+Route::post('/anh-cuoi/unlock', [AlbumPinController::class, 'unlock'])
+    ->middleware('throttle:10,1') // max 10 PIN attempts a minute per IP
+    ->name('anh-cuoi.unlock');
 
 // Elegant greenery-framed invitation profile card.
 Route::get('/about-us', [AboutUsController::class, 'index'])->name('about-us');

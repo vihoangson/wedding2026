@@ -293,6 +293,7 @@
 
         current = idx;
         resetZoom(false);
+        lbImg.classList.remove('no-anim'); // let the slide-out animate even right after a zoom
         const small = t.getAttribute('href');
         const url = bigUrl(small);
         const token = ++loadToken;
@@ -351,6 +352,9 @@
     function close() {
         togglePlay(false);
         resetZoom(false);
+        loadToken++; // drop any photo still loading
+        clearTimeout(spinnerTimer);
+        lb.classList.remove('is-loading');
         lb.classList.remove('is-open');
         document.body.classList.remove('lb-open');
         setTimeout(() => { lb.hidden = true; lbImg.removeAttribute('src'); }, 250);
@@ -358,7 +362,11 @@
         if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.focus({ preventScroll: true }); }
     }
 
-    const next = () => { if (current < TOTAL - 1) { pulse(lbNextBtn); show(current + 1, 1); } };
+    const next = () => {
+        if (current >= TOTAL - 1) { if (playTimer) togglePlay(false); return; }
+        if (!playTimer) pulse(lbNextBtn);
+        show(current + 1, 1);
+    };
     const prev = () => { if (current > 0) { pulse(lbPrevBtn); show(current - 1, -1); } };
 
     function restartProgress() {
