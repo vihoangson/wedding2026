@@ -48,5 +48,11 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Album PIN attempts (/anh-cuoi/unlock): 10 a minute per IP.
+        RateLimiter::for('album-unlock', fn (Request $request) => Limit::perMinute(10)->by('unlock|'.$request->ip()));
+
+        // Hiding photos (/anh-cuoi/hide): each hide is 2 calls (PIN check + hide).
+        RateLimiter::for('album-hide', fn (Request $request) => Limit::perMinute(30)->by('hide|'.$request->ip()));
     }
 }

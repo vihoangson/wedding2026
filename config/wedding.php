@@ -57,6 +57,9 @@ return [
     // Chỉ gồm chữ số. Đổi PIN sẽ buộc mọi người nhập lại.
     'album_pin' => env('ALBUM_PIN', '1122'),
 
+    // ===== MÃ PIN QUẢN TRỊ ĐỂ ẨN ẢNH TRÊN /anh-cuoi =====
+    'album_admin_pin' => env('ALBUM_ADMIN_PIN', '1133'),
+
     // ===== QUOTE =====
     'quote' => '"Sự hiện diện của bạn chính là món quà quý giá nhất, là niềm hạnh phúc trọn vẹn nhất trong ngày trọng đại của chúng tôi."',
 

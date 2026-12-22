@@ -43,8 +43,12 @@ Route::get('/memorize', [MemoryController::class, 'index'])->name('memorize');
 // Locked behind a numeric PIN (config wedding.album_pin); unlocking sets a long-lived cookie.
 Route::get('/anh-cuoi', [WeddingPhotoController::class, 'index'])->middleware('album.pin')->name('anh-cuoi');
 Route::post('/anh-cuoi/unlock', [AlbumPinController::class, 'unlock'])
-    ->middleware('throttle:10,1') // max 10 PIN attempts a minute per IP
+    ->middleware('throttle:album-unlock') // max 10 PIN attempts a minute per IP
     ->name('anh-cuoi.unlock');
+// Hide a photo from the album (asks the admin PIN, config wedding.album_admin_pin).
+Route::post('/anh-cuoi/hide', [WeddingPhotoController::class, 'hide'])
+    ->middleware(['album.pin', 'throttle:album-hide'])
+    ->name('anh-cuoi.hide');
 
 // Elegant greenery-framed invitation profile card.
 Route::get('/about-us', [AboutUsController::class, 'index'])->name('about-us');

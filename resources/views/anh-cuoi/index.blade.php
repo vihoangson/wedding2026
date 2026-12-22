@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Be+Vietnam+Pro:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/anh-cuoi.css?v=9">
+    <link rel="stylesheet" href="/anh-cuoi.css?v=10">
 </head>
 <body>
 
@@ -68,7 +68,7 @@
         <div class="grid" id="grid" data-next="{{ $photos->nextPageUrl() ? $photos->nextPageUrl().'&format=json' : '' }}">
             @foreach($photos->items() as $i => $photo)
                 @php $n = $offset + $i + 1; @endphp
-                <a href="{{ $photo['url'] }}" class="tile {{ in_array($i, [0, 11]) ? 'tile-big' : '' }}" data-index="{{ $n - 1 }}" style="--d: {{ $i % 10 }}" aria-label="Xem ảnh {{ $n }}">
+                <a href="{{ $photo['url'] }}" class="tile {{ in_array($i, [0, 11]) ? 'tile-big' : '' }}" data-index="{{ $n - 1 }}" data-path="small/{{ $photo['name'] }}.{{ $photo['ext'] }}" style="--d: {{ $i % 10 }}" aria-label="Xem ảnh {{ $n }}">
                     <img src="{{ $photo['url'] }}" alt="Ảnh cưới {{ $n }}" loading="{{ $i < 4 ? 'eager' : 'lazy' }}" decoding="async">
                     <span class="tile-no">{{ str_pad($n, 3, '0', STR_PAD_LEFT) }}</span>
                     <span class="tile-zoom" aria-hidden="true">
@@ -126,6 +126,9 @@
             <a class="lb-btn" id="lbOpen" href="#" target="_blank" rel="noopener" aria-label="Mở ảnh gốc">
                 <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
             </a>
+            <button type="button" class="lb-btn" id="lbHide" aria-label="Ẩn ảnh này" title="Ẩn ảnh này">
+                <svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.4 3.4M6.6 6.6C4.4 8 3 10.2 2.5 12c1 2.5 4.5 7 9.5 7 1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
             <button type="button" class="lb-btn" id="lbPlay" aria-label="Trình chiếu">
                 <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                 <svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
@@ -146,11 +149,53 @@
         <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
     </button>
     <div class="lb-progress"><span id="lbProgress"></span></div>
+
+    {{-- Hide photo: admin PIN, then confirm --}}
+    <div class="hide-modal" id="hideModal" hidden>
+        <div class="hide-card" role="dialog" aria-modal="true" aria-labelledby="hideTitle">
+            <button type="button" class="hide-x" data-hide-cancel aria-label="Đóng">
+                <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+
+            <div class="hide-step" data-step="pin">
+                <div class="hide-icon"><svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.4 3.4M6.6 6.6C4.4 8 3 10.2 2.5 12c1 2.5 4.5 7 9.5 7 1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></div>
+                <h3 id="hideTitle">Ẩn ảnh này</h3>
+                <p class="hide-msg" id="hidePinMsg">Nhập mã quản trị để tiếp tục</p>
+                <div class="hide-dots" id="hideDots" aria-hidden="true">
+                    @for($i = 0; $i < strlen((string) config('wedding.album_admin_pin')); $i++)<span></span>@endfor
+                </div>
+                <div class="hide-pad" id="hidePad">
+                    @foreach([1, 2, 3, 4, 5, 6, 7, 8, 9] as $digit)
+                        <button type="button" data-key="{{ $digit }}">{{ $digit }}</button>
+                    @endforeach
+                    <button type="button" class="ghost" data-key="clear">Xoá</button>
+                    <button type="button" data-key="0">0</button>
+                    <button type="button" class="ghost" data-key="back" aria-label="Xoá một số">
+                        <svg viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M17 9l-6 6M11 9l6 6"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="hide-step" data-step="confirm" hidden>
+                <img class="hide-thumb" id="hideThumb" alt="">
+                <h3>Ẩn ảnh <span id="hideNo"></span>?</h3>
+                <p class="hide-msg" id="hideConfirmMsg">Ảnh sẽ không còn hiện trong album với mọi người.</p>
+                <div class="hide-actions">
+                    <button type="button" class="hide-btn" data-hide-cancel>Huỷ</button>
+                    <button type="button" class="hide-btn hide-btn-danger" id="hideConfirm">Ẩn ảnh</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
 (function () {
-    const TOTAL = {{ $total }};
+    let TOTAL = {{ $total }};
+    let shift = 0; // photos hidden since load: the next page must start that many earlier
+    const HIDE_URL = @json(route('anh-cuoi.hide'));
+    const HIDE_PIN_LENGTH = {{ strlen((string) config('wedding.album_admin_pin')) }};
+    const CSRF = @json(csrf_token());
     const grid = document.getElementById('grid');
     if (!grid) return;
 
@@ -175,7 +220,7 @@
     function tileHtml(photo, n, i) {
         const no = String(n).padStart(3, '0');
         const big = (i === 0 || i === 11) ? ' tile-big' : '';
-        return '<a href="' + photo.url + '" class="tile' + big + '" data-index="' + (n - 1) + '" style="--d:' + (i % 10) + '" aria-label="Xem ảnh ' + n + '">'
+        return '<a href="' + photo.url + '" class="tile' + big + '" data-index="' + (n - 1) + '" data-path="small/' + photo.name + '.' + photo.ext + '" style="--d:' + (i % 10) + '" aria-label="Xem ảnh ' + n + '">'
             + '<img src="' + photo.url + '" alt="Ảnh cưới ' + n + '" loading="lazy" decoding="async">'
             + '<span class="tile-no">' + no + '</span>'
             + '<span class="tile-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span></a>';
@@ -186,7 +231,7 @@
         loading = true;
         moreBox.classList.add('is-loading');
         try {
-            const res = await fetch(nextUrl, { headers: { 'Accept': 'application/json' } });
+            const res = await fetch(nextUrl + (shift ? '&shift=' + shift : ''), { headers: { 'Accept': 'application/json' } });
             if (!res.ok) throw new Error(res.status);
             const data = await res.json();
             const tpl = document.createElement('template');
@@ -400,11 +445,159 @@
     lbStage.addEventListener('click', e => { if (e.target === lbStage) close(); });
 
     document.addEventListener('keydown', e => {
-        if (lb.hidden) return;
+        if (lb.hidden || !hideModal.hidden) return;
         if (e.key === 'Escape') close();
         else if (e.key === 'ArrowRight') { togglePlay(false); next(); }
         else if (e.key === 'ArrowLeft') { togglePlay(false); prev(); }
         else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+    });
+
+    // ----- Hide photo: admin PIN -> confirm -> add to the hidden list -----
+    const hideModal = document.getElementById('hideModal');
+    const hideDots = Array.from(document.getElementById('hideDots').children);
+    const hidePinMsg = document.getElementById('hidePinMsg');
+    const hideConfirmBtn = document.getElementById('hideConfirm');
+    const hideConfirmMsg = document.getElementById('hideConfirmMsg');
+    let hidePin = '', hideBusy = false, hideIdx = -1;
+
+    function hideStep(name) {
+        hideModal.querySelectorAll('.hide-step').forEach(el => el.hidden = el.dataset.step !== name);
+    }
+
+    function hideRender() { hideDots.forEach((d, i) => d.classList.toggle('on', i < hidePin.length)); }
+
+    function hideMsg(el, text, error) { el.textContent = text; el.classList.toggle('is-error', !!error); }
+
+    function openHide() {
+        if (current < 0) return;
+        togglePlay(false);
+        hideIdx = current;
+        hidePin = ''; hideBusy = false; hideRender();
+        hideMsg(hidePinMsg, 'Nhập mã quản trị để tiếp tục');
+        hideStep('pin');
+        hideModal.hidden = false;
+        requestAnimationFrame(() => hideModal.classList.add('is-open'));
+    }
+
+    function closeHide() {
+        hideModal.classList.remove('is-open');
+        setTimeout(() => { hideModal.hidden = true; }, 200);
+    }
+
+    async function hideRequest(body) {
+        const res = await fetch(HIDE_URL, {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
+            body: JSON.stringify(body),
+            credentials: 'same-origin',
+        });
+        let data = {};
+        try { data = await res.json(); } catch (e) {}
+        return { status: res.status, data: data };
+    }
+
+    function pinFail(text) {
+        hideMsg(hidePinMsg, text, true);
+        const box = document.getElementById('hideDots');
+        box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+        if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+        setTimeout(() => { hidePin = ''; hideRender(); hideBusy = false; }, 450);
+    }
+
+    async function checkPin() {
+        hideBusy = true;
+        hideMsg(hidePinMsg, 'Đang kiểm tra…');
+        try {
+            const r = await hideRequest({ pin: hidePin, check: true });
+            if (r.status === 429) return pinFail('Sai nhiều lần, đợi 1 phút rồi thử lại.');
+            if (!r.data.ok) return pinFail('Mã quản trị chưa đúng.');
+            const t = tileAt(hideIdx);
+            document.getElementById('hideThumb').src = t ? t.querySelector('img').src : '';
+            document.getElementById('hideNo').textContent = '#' + String(hideIdx + 1).padStart(3, '0');
+            hideMsg(hideConfirmMsg, 'Ảnh sẽ không còn hiện trong album với mọi người.');
+            hideConfirmBtn.disabled = false;
+            hideStep('confirm');
+            hideBusy = false;
+        } catch (e) {
+            pinFail('Không kết nối được, thử lại nhé.');
+        }
+    }
+
+    function hidePress(key) {
+        if (hideBusy) return;
+        if (key === 'back') hidePin = hidePin.slice(0, -1);
+        else if (key === 'clear') hidePin = '';
+        else if (/^\d$/.test(key) && hidePin.length < HIDE_PIN_LENGTH) hidePin += key;
+        else return;
+        if (hidePinMsg.classList.contains('is-error')) hideMsg(hidePinMsg, 'Nhập mã quản trị để tiếp tục');
+        hideRender();
+        if (hidePin.length === HIDE_PIN_LENGTH) setTimeout(checkPin, 120);
+    }
+
+    // Take the tile out of the grid and close the gap in numbering.
+    function removeTile(idx) {
+        const t = tileAt(idx);
+        if (!t) return;
+        t.remove();
+        grid.querySelectorAll('.tile').forEach(el => {
+            const i = Number(el.dataset.index);
+            if (i > idx) {
+                el.dataset.index = i - 1;
+                el.setAttribute('aria-label', 'Xem ảnh ' + i);
+                const no = el.querySelector('.tile-no');
+                if (no) no.textContent = String(i).padStart(3, '0');
+            }
+        });
+        TOTAL--;
+        shift++;
+        loadedCount.textContent = Math.max(0, Number(loadedCount.textContent) - 1);
+        document.querySelectorAll('.topbar-count').forEach(el => el.lastChild.textContent = ' / ' + TOTAL);
+        const activeCount = document.querySelector('.tab.is-active .tab-count');
+        if (activeCount) activeCount.textContent = Math.max(0, Number(activeCount.textContent) - 1);
+    }
+
+    hideConfirmBtn.addEventListener('click', async () => {
+        const t = tileAt(hideIdx);
+        if (!t || hideConfirmBtn.disabled) return;
+        hideConfirmBtn.disabled = true;
+        hideMsg(hideConfirmMsg, 'Đang ẩn…');
+        try {
+            const r = await hideRequest({ pin: hidePin, path: t.dataset.path });
+            if (!r.data.ok) {
+                hideMsg(hideConfirmMsg, r.status === 429 ? 'Thao tác quá nhanh, đợi 1 phút rồi thử lại.' : 'Không ẩn được ảnh này, thử lại nhé.', true);
+                hideConfirmBtn.disabled = false;
+                return;
+            }
+            closeHide();
+            removeTile(hideIdx);
+            // Stay in the viewer: the next photo slides into this spot (or the previous one at the end).
+            if (TOTAL === 0) { close(); return; }
+            const target = Math.min(hideIdx, TOTAL - 1);
+            current = -1;
+            show(target, 1);
+        } catch (e) {
+            hideMsg(hideConfirmMsg, 'Không kết nối được, thử lại nhé.', true);
+            hideConfirmBtn.disabled = false;
+        }
+    });
+
+    document.getElementById('lbHide').addEventListener('click', openHide);
+    document.getElementById('hidePad').addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (b) hidePress(b.dataset.key);
+    });
+    hideModal.addEventListener('click', e => {
+        if (e.target === hideModal || e.target.closest('[data-hide-cancel]')) closeHide();
+    });
+    document.addEventListener('keydown', e => {
+        if (hideModal.hidden) return;
+        if (e.key === 'Escape') { closeHide(); return; }
+        const onPin = !hideModal.querySelector('[data-step="pin"]').hidden;
+        if (!onPin) { if (e.key === 'Enter') hideConfirmBtn.click(); return; }
+        if (/^\d$/.test(e.key)) hidePress(e.key);
+        else if (e.key === 'Backspace') hidePress('back');
+        else return;
+        e.preventDefault();
     });
 
     // ----- Zoom: double tap / double click, drag to pan, pinch -----
