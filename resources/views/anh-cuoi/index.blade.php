@@ -127,10 +127,10 @@
             <a class="lb-btn" id="lbOpen" href="#" target="_blank" rel="noopener" aria-label="Mở ảnh gốc">
                 <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
             </a>
-            <button type="button" class="lb-btn" id="lbStar" aria-label="Đánh dấu nổi bật" title="Đánh dấu nổi bật">
+            <button type="button" class="lb-btn" id="lbStar" aria-label="Đánh dấu nổi bật" title="Đánh dấu nổi bật (phím S)">
                 <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
             </button>
-            <button type="button" class="lb-btn" id="lbHide" aria-label="Ẩn ảnh này" title="Ẩn ảnh này">
+            <button type="button" class="lb-btn" id="lbHide" aria-label="Ẩn ảnh này" title="Ẩn ảnh này (phím H)">
                 <svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.4 3.4M6.6 6.6C4.4 8 3 10.2 2.5 12c1 2.5 4.5 7 9.5 7 1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
             </button>
             <button type="button" class="lb-btn" id="lbPlay" aria-label="Trình chiếu">
@@ -459,7 +459,9 @@
         else if (e.key === 'ArrowRight') { togglePlay(false); next(); }
         else if (e.key === 'ArrowLeft') { togglePlay(false); prev(); }
         else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
-        else if (e.key === 's' || e.key === 'S') openAdmin(tileAt(current) && tileAt(current).dataset.star ? 'unstar' : 'star');
+        else if (e.ctrlKey || e.metaKey || e.altKey) return; // leave Ctrl+S, Ctrl+H… to the browser
+        else if (e.key === 's' || e.key === 'S') { e.preventDefault(); openAdmin(tileAt(current) && tileAt(current).dataset.star ? 'unstar' : 'star'); }
+        else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); openAdmin('hide'); }
     });
 
     // ----- Admin actions (hide / highlight): admin PIN -> confirm -> save -----
@@ -489,8 +491,8 @@
     function markStar(on) {
         lbStar.classList.toggle('is-on', on);
         const label = on ? 'Bỏ nổi bật' : 'Đánh dấu nổi bật';
+        lbStar.title = label + ' (phím S)';
         lbStar.setAttribute('aria-label', label);
-        lbStar.title = label;
     }
 
     function hideStep(name) {
