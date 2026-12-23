@@ -56,6 +56,23 @@ return [
             'throw' => true,
         ],
 
+        // Disk riêng cho file backup DB: luôn private, dùng chung bucket/credentials với 's3'.
+        's3_backup' => [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('BACKUP_S3_BUCKET', env('AWS_BUCKET')),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'root' => env('BACKUP_S3_PREFIX', 'backups/db'),
+            'visibility' => 'private',
+            // aws-sdk-php >= 3.337 mặc định gửi checksum mới, S3-compatible thường không hỗ trợ
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            'throw' => true,
+        ],
+
     ],
 
     /*
